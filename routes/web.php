@@ -19,6 +19,7 @@ use App\Http\Controllers\Customer\ReviewController as CustomerReviewController;
 use App\Http\Controllers\HomepageController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\Staff\DashboardController as StaffDashboardController;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
 // Halaman Utama & Detail Mobil (publik, menampilkan ulasan)
@@ -46,7 +47,7 @@ Route::middleware('auth')->group(function () {
     // Dashboard redirect otomatis berdasarkan role
     Route::get('/dashboard', function () {
         /** @var \App\Models\User $user */
-        $user = auth()->user();
+        $user = Auth::user();
 
         return redirect()->route($user->dashboardRoute());
     })->name('dashboard');
