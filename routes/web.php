@@ -123,6 +123,8 @@ Route::middleware(['auth', 'role:customer'])->prefix('customer')->name('customer
     Route::get('/rentals/create', [CustomerRentalController::class, 'create'])->name('rentals.create');
     Route::post('/rentals', [CustomerRentalController::class, 'store'])->name('rentals.store');
     Route::get('/rentals/{booking}', [CustomerRentalController::class, 'show'])->name('rentals.show');
+    Route::post('/rentals/{booking}/request-return', [App\Http\Controllers\Customer\RentalController::class, 'requestReturn'])
+    ->name('rentals.request-return');
     Route::post('/rentals/{booking}/cancel', [CustomerRentalController::class, 'cancel'])->name('rentals.cancel');
     Route::post('/bookings/{booking}/cancel', [CustomerRentalController::class, 'cancel'])->name('bookings.cancel');
 

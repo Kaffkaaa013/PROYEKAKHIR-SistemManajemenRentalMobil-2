@@ -195,6 +195,46 @@ class RentalController extends Controller
     }
 
     /**
+     * Simpan pembaruan catatan kondisi mobil atau ajukan permintaan pengembalian.
+     */
+    public function requestReturn(Request $request, Booking $booking): RedirectResponse
+    {
+        if ($booking->user_id !== $request->user()->id) {
+            abort(403, 'Anda tidak memiliki akses ke booking ini.');
+        }
+
+        if ($booking->booking_status !== 'ongoing' || ($booking->carReturn && $booking->carReturn->return_status === 'completed')) {
+            return back()->with('error', 'Pengembalian sudah diselesaikan oleh Admin/Petugas. Catatan tidak dapat diubah lagi.');
+        }
+
+        $validated = $request->validate([
+            'condition_description' => ['required', 'string', 'max:1000'],
+        ], [
+            'condition_description.required' => 'Catatan kondisi mobil wajib diisi.',
+        ]);
+
+        $existingReturn = $booking->carReturn;
+
+        $booking->carReturn()->updateOrCreate(
+            ['booking_id' => $booking->id],
+            [
+                'condition_description' => trim($validated['condition_description']),
+                'return_status'         => $existingReturn->return_status ?? 'pending',
+                'late_days'             => $existingReturn->late_days ?? 0,
+                'late_fee'              => $existingReturn->late_fee ?? 0,
+                'damage_fee'            => $existingReturn->damage_fee ?? 0,
+                'total_fine'            => $existingReturn->total_fine ?? 0,
+            ]
+        );
+
+        $message = $request->input('action') === 'update_note'
+            ? 'Catatan kondisi mobil berhasil diperbarui.'
+            : 'Permintaan pengembalian mobil berhasil dikirim dan menunggu pengecekan Admin/Petugas.';
+
+        return back()->with('success', $message);
+    }
+
+    /**
      * Tampilkan status pengembalian mobil milik customer.
      */
     public function returns(Request $request): View

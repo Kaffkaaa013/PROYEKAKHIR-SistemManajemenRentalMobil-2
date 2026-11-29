@@ -124,6 +124,78 @@
                 </div>
             @endif
 
+            {{-- Permintaan Pengembalian Mobil (Hanya muncul selama status booking ongoing & belum diselesaikan Admin) --}}
+            @if ($booking->booking_status === 'ongoing' && ($booking->carReturn?->return_status ?? 'pending') !== 'completed')
+                @php
+                    $returnData = $booking->carReturn;
+                    $defaultTemplates = [
+                        'Mobil diserahkan kepada penyewa dalam kondisi baik.',
+                        'Mobil masih dalam masa sewa (ongoing).',
+                    ];
+                    $rawCondition = $returnData ? trim((string) $returnData->condition_description) : '';
+                    $customerNote = ($rawCondition !== '' && !in_array($rawCondition, $defaultTemplates, true))
+                        ? $rawCondition
+                        : '';
+                    $hasSubmittedNote = $customerNote !== '';
+                @endphp
+
+                <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-6">
+                    <div class="flex items-center justify-between gap-3 mb-4">
+                        <div>
+                            <h3 class="text-sm font-bold text-[#0f2557] uppercase tracking-wider">Permintaan Pengembalian</h3>
+                            <p class="text-xs text-slate-500 mt-0.5">
+                                Tuliskan catatan kondisi mobil saat ini sebelum menyerahkan kendaraan kepada Admin atau Petugas.
+                            </p>
+                        </div>
+                        @if ($hasSubmittedNote)
+                            <span class="px-3 py-1 rounded-full text-[11px] font-bold uppercase bg-amber-100 text-amber-800 shrink-0">
+                                Menunggu Konfirmasi Admin
+                            </span>
+                        @endif
+                    </div>
+
+                    @if ($hasSubmittedNote)
+                        <div class="mb-4 p-3.5 rounded-xl bg-blue-50 border border-blue-200 text-xs text-blue-800">
+                            Catatan kondisi mobil sudah tersimpan dan diteruskan ke Admin/Petugas. Anda masih dapat memperbarui catatan di bawah selama Admin/Petugas belum menekan <strong>Selesaikan Pengembalian</strong>.
+                        </div>
+                    @endif
+
+                    <form action="{{ route('customer.rentals.request-return', $booking->id) }}" method="POST" class="space-y-4">
+                        @csrf
+                        <div>
+                            <label for="condition_description" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                                Catatan Kondisi Mobil <span class="text-rose-500">*</span>
+                            </label>
+                            <textarea
+                                name="condition_description"
+                                id="condition_description"
+                                rows="3"
+                                required
+                                placeholder="Contoh: Mobil diserahkan kembali dalam kondisi bersih, bensin terisi penuh, bodi mulus tanpa lecet."
+                                class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-800 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none"
+                            >{{ old('condition_description', $customerNote) }}</textarea>
+                            @error('condition_description')
+                                <p class="text-xs text-rose-600 mt-1">{{ $message }}</p>
+                            @enderror
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-3">
+                            <button type="submit" name="action" value="update_note"
+                                class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition-colors cursor-pointer">
+                                <i data-lucide="file-edit" class="w-3.5 h-3.5"></i>
+                                <span>Perbarui Catatan</span>
+                            </button>
+
+                            <button type="submit" name="action" value="request_return"
+                                class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition-colors cursor-pointer">
+                                <i data-lucide="send" class="w-3.5 h-3.5"></i>
+                                <span>Permintaan Pengembalian</span>
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            @endif
+
             {{-- Ulasan --}}
             @if ($booking->booking_status === 'completed')
                 <div class="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm">

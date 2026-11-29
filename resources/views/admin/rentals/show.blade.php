@@ -91,21 +91,47 @@
                 @endif
             </div>
 
-            {{-- Form Pengembalian Mobil (Jika Ongoing) atau Ringkasan Pengembalian --}}
-            @if ($booking->booking_status === 'ongoing')
+            {{-- Form Pengembalian Mobil (Hanya aktif selama Ongoing & belum selesai) atau Ringkasan Final (Terkunci) --}}
+            @if ($booking->booking_status === 'ongoing' && ($booking->carReturn?->return_status ?? 'pending') !== 'completed')
+                @php
+                    $existingReturn = $booking->carReturn;
+                    $defaultTemplates = [
+                        'Mobil diserahkan kepada penyewa dalam kondisi baik.',
+                        'Mobil masih dalam masa sewa (ongoing).',
+                    ];
+                    $rawCondition = $existingReturn ? trim((string) $existingReturn->condition_description) : '';
+                    $customerCondition = ($rawCondition !== '' && !in_array($rawCondition, $defaultTemplates, true))
+                        ? $rawCondition
+                        : '';
+                    $prefilledCondition = old('condition_description', $customerCondition);
+                @endphp
+
                 <div class="bg-white rounded-2xl border border-indigo-200 p-6 shadow-sm">
                     <h2 class="text-sm font-bold text-indigo-900 uppercase tracking-wider mb-4">Proses Pengembalian Mobil</h2>
+
+                    {{-- Badge notifikasi jika customer sudah mengisi/memperbarui catatan --}}
+                    @if ($customerCondition !== '')
+                        <div class="mb-4 p-3.5 rounded-xl bg-amber-50 border border-amber-200 flex items-center gap-2.5 text-xs text-amber-800">
+                            <i data-lucide="bell-ring" class="w-4 h-4 text-amber-600 shrink-0"></i>
+                            <span>
+                                <strong>Catatan kondisi mobil telah diisi/diperbarui oleh Customer.</strong> Anda masih dapat menyesuaikan catatan di bawah sebelum menekan <em>Selesaikan Pengembalian</em>.
+                            </span>
+                        </div>
+                    @endif
+
                     <form action="{{ route('admin.rentals.return', $booking) }}" method="POST" class="space-y-4">
                         @csrf
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div>
                                 <label for="actual_return_date" class="block text-xs font-bold text-slate-700 uppercase mb-1">Waktu Pengembalian Aktual *</label>
-                                <input type="datetime-local" name="actual_return_date" id="actual_return_date" value="{{ now()->format('Y-m-d\TH:i') }}" required
+                                <input type="datetime-local" name="actual_return_date" id="actual_return_date"
+                                    value="{{ old('actual_return_date', now()->format('Y-m-d\TH:i')) }}" required
                                     class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm">
                             </div>
                             <div>
                                 <label for="late_fee_per_day" class="block text-xs font-bold text-slate-700 uppercase mb-1">Tarif Telat / Hari (Rp) <span class="text-slate-400 normal-case font-normal">opsional</span></label>
-                                <input type="number" name="late_fee_per_day" id="late_fee_per_day" min="0" placeholder="Kosongkan = pakai pengaturan sistem"
+                                <input type="number" name="late_fee_per_day" id="late_fee_per_day" min="0"
+                                    value="{{ old('late_fee_per_day') }}" placeholder="Kosongkan = pakai pengaturan sistem"
                                     class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm">
                                 <span class="text-[10px] text-slate-400">Denda otomatis dihitung jika melewati {{ $booking->end_date->format('d M Y H:i') }}</span>
                             </div>
@@ -113,15 +139,27 @@
 
                         <div>
                             <label for="damage_fee" class="block text-xs font-bold text-slate-700 uppercase mb-1">Denda Kerusakan (Rp)</label>
-                            <input type="number" name="damage_fee" id="damage_fee" min="0" value="0"
+                            <input type="number" name="damage_fee" id="damage_fee" min="0"
+                                value="{{ old('damage_fee', $existingReturn->damage_fee ?? 0) }}"
                                 class="w-full sm:w-1/2 px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm">
                         </div>
 
                         <div>
                             <label for="condition_description" class="block text-xs font-bold text-slate-700 uppercase mb-1">Kondisi Mobil Saat Kembali *</label>
-                            <textarea name="condition_description" id="condition_description" rows="3" required placeholder="Contoh: Mobil kembali bersih, bensin full, bodi mulus tanpa lecet."
-                                class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm resize-none"></textarea>
+                            <textarea name="condition_description" id="condition_description" rows="3" required
+                                placeholder="Contoh: Mobil diserahkan kembali dalam kondisi baik, bersih, bensin full, bodi mulus tanpa lecet."
+                                class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm resize-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none">{{ $prefilledCondition }}</textarea>
+                            @error('condition_description')
+                                <p class="text-xs text-rose-600 mt-1">{{ $message }}</p>
+                            @enderror
                         </div>
+
+                        {{-- Penanda merah di atas tombol Selesaikan Pengembalian jika customer meminta selesai sewa --}}
+                        @if ($customerCondition !== '')
+                            <p class="text-xs font-bold text-rose-600">
+                                *Permintaan pengembalian mobil oleh customer.
+                            </p>
+                        @endif
 
                         <button type="submit" class="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-sm cursor-pointer">
                             Selesaikan Pengembalian
@@ -130,7 +168,12 @@
                 </div>
             @elseif ($booking->carReturn)
                 <div class="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm">
-                    <h2 class="text-sm font-bold text-slate-800 uppercase tracking-wider mb-3">Catatan Pengembalian</h2>
+                    <div class="flex items-center justify-between mb-3">
+                        <h2 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Catatan Pengembalian</h2>
+                        <span class="text-[11px] font-bold uppercase px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700">
+                            Selesai (Terkunci)
+                        </span>
+                    </div>
                     <div class="grid grid-cols-2 sm:grid-cols-3 gap-4 text-xs mb-3">
                         <div>
                             <span class="text-slate-400 block">Status</span>
@@ -162,58 +205,93 @@
                             </div>
                         @endif
                     </div>
-                    <p class="text-xs text-slate-600">{{ $booking->carReturn->condition_description }}</p>
+                    <p class="text-xs text-slate-600 pt-3 border-t border-slate-100">
+                        <strong class="text-slate-800">Kondisi Mobil Saat Kembali:</strong> {{ $booking->carReturn->condition_description }}
+                    </p>
                 </div>
             @endif
         </div>
 
-        {{-- Panel Verifikasi Pembayaran --}}
-        <div class="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm h-fit">
-            <h2 class="text-sm font-bold text-slate-800 uppercase tracking-wider mb-4">Pembayaran</h2>
-            @if ($booking->payment)
-                <div class="space-y-2.5 text-xs mb-4">
-                    <div class="flex justify-between">
-                        <span class="text-slate-500">Metode</span>
-                        <span class="font-bold">{{ $booking->payment->payment_method }}</span>
+        {{-- Kolom Kanan: Panel Verifikasi Pembayaran & Ulasan Customer --}}
+        <div class="space-y-6">
+            {{-- Panel Verifikasi Pembayaran --}}
+            <div class="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm">
+                <h2 class="text-sm font-bold text-slate-800 uppercase tracking-wider mb-4">Pembayaran</h2>
+                @if ($booking->payment)
+                    <div class="space-y-2.5 text-xs mb-4">
+                        <div class="flex justify-between">
+                            <span class="text-slate-500">Metode</span>
+                            <span class="font-bold">{{ $booking->payment->payment_method }}</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-slate-500">Nominal</span>
+                            <span class="font-bold">Rp {{ number_format($booking->payment->amount, 0, ',', '.') }}</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-slate-500">Status</span>
+                            <span class="font-bold uppercase {{ $booking->payment->payment_status === 'verified' ? 'text-emerald-600' : ($booking->payment->payment_status === 'rejected' ? 'text-rose-600' : 'text-amber-600') }}">
+                                {{ $booking->payment->payment_status }}
+                            </span>
+                        </div>
                     </div>
-                    <div class="flex justify-between">
-                        <span class="text-slate-500">Nominal</span>
-                        <span class="font-bold">Rp {{ number_format($booking->payment->amount, 0, ',', '.') }}</span>
-                    </div>
-                    <div class="flex justify-between">
-                        <span class="text-slate-500">Status</span>
-                        <span class="font-bold uppercase {{ $booking->payment->payment_status === 'verified' ? 'text-emerald-600' : ($booking->payment->payment_status === 'rejected' ? 'text-rose-600' : 'text-amber-600') }}">
-                            {{ $booking->payment->payment_status }}
+
+                    @if ($booking->payment->proof_image)
+                        <a href="{{ asset('storage/' . $booking->payment->proof_image) }}" target="_blank" class="block mb-4">
+                            <img src="{{ asset('storage/' . $booking->payment->proof_image) }}" alt="Bukti Bayar" class="w-full h-44 object-cover rounded-xl border border-slate-200">
+                        </a>
+                    @else
+                        <div class="p-4 rounded-xl bg-slate-50 text-center text-xs text-slate-400 mb-4">Belum ada foto bukti transfer.</div>
+                    @endif
+
+                    @if ($booking->payment->payment_status === 'pending')
+                        <div class="grid grid-cols-2 gap-2">
+                            <form action="{{ route('admin.payments.verify', $booking->payment) }}" method="POST">
+                                @csrf
+                                <button type="submit" class="w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl cursor-pointer">
+                                    Verify
+                                </button>
+                            </form>
+                            <form action="{{ route('admin.payments.reject', $booking->payment) }}" method="POST">
+                                @csrf
+                                <button type="submit" class="w-full py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold rounded-xl border border-rose-200 cursor-pointer">
+                                    Reject
+                                </button>
+                            </form>
+                        </div>
+                    @endif
+                @else
+                    <p class="text-xs text-slate-400">Belum ada catatan pembayaran.</p>
+                @endif
+            </div>
+
+            {{-- Panel Ulasan Customer (Muncul otomatis jika customer sudah memberikan ulasan) --}}
+            @if ($booking->review)
+                <div class="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm">
+                    <div class="flex items-center justify-between mb-3">
+                        <h2 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Ulasan Customer</h2>
+                        <span class="text-xs font-bold text-amber-600 bg-amber-50 px-2.5 py-0.5 rounded-full">
+                            {{ $booking->review->rating }}/5
                         </span>
                     </div>
-                </div>
 
-                @if ($booking->payment->proof_image)
-                    <a href="{{ asset('storage/' . $booking->payment->proof_image) }}" target="_blank" class="block mb-4">
-                        <img src="{{ asset('storage/' . $booking->payment->proof_image) }}" alt="Bukti Bayar" class="w-full h-44 object-cover rounded-xl border border-slate-200">
-                    </a>
-                @else
-                    <div class="p-4 rounded-xl bg-slate-50 text-center text-xs text-slate-400 mb-4">Belum ada foto bukti transfer.</div>
-                @endif
-
-                @if ($booking->payment->payment_status === 'pending')
-                    <div class="grid grid-cols-2 gap-2">
-                        <form action="{{ route('admin.payments.verify', $booking->payment) }}" method="POST">
-                            @csrf
-                            <button type="submit" class="w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl cursor-pointer">
-                                Verify
-                            </button>
-                        </form>
-                        <form action="{{ route('admin.payments.reject', $booking->payment) }}" method="POST">
-                            @csrf
-                            <button type="submit" class="w-full py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold rounded-xl border border-rose-200 cursor-pointer">
-                                Reject
-                            </button>
-                        </form>
+                    <div class="text-amber-500 text-lg tracking-widest leading-none">
+                        {{ str_repeat('★', (int) $booking->review->rating) }}<span class="text-slate-300">{{ str_repeat('★', max(0, 5 - (int) $booking->review->rating)) }}</span>
                     </div>
-                @endif
-            @else
-                <p class="text-xs text-slate-400">Belum ada catatan pembayaran.</p>
+
+                    @if ($booking->review->comment)
+                        <p class="mt-3 text-xs text-slate-600 leading-relaxed bg-slate-50 p-3.5 rounded-xl border border-slate-100">
+                            "{{ $booking->review->comment }}"
+                        </p>
+                    @else
+                        <p class="mt-2 text-xs text-slate-400 italic">Customer memberikan rating tanpa komentar tertulis.</p>
+                    @endif
+
+                    @if ($booking->review->created_at)
+                        <p class="mt-3 text-[11px] text-slate-400">
+                            Dikirim pada {{ $booking->review->created_at->format('d M Y, H:i') }}
+                        </p>
+                    @endif
+                </div>
             @endif
         </div>
     </div>
