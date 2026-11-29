@@ -27,6 +27,8 @@ class SettingController extends Controller
         $validated = $request->validate([
             'payment_deadline_minutes' => ['required', 'integer', 'min:5', 'max:10080'],
             'driver_fee_per_day' => ['required', 'numeric', 'min:0', 'max:100000000'],
+            'deposit_amount' => ['required', 'numeric', 'min:0', 'max:100000000'],
+            'delivery_fee' => ['required', 'numeric', 'min:0', 'max:100000000'],
             'late_fee_mode' => ['required', 'in:hour,day'],
             'late_fee_per_hour' => ['required', 'numeric', 'min:0', 'max:100000000'],
             'late_fee_per_day' => ['required', 'numeric', 'min:0', 'max:100000000'],
@@ -36,7 +38,7 @@ class SettingController extends Controller
             'payment_deadline_minutes.min' => 'Tenggat pembayaran minimal 5 menit.',
         ]);
 
-        foreach (['payment_deadline_minutes', 'driver_fee_per_day', 'late_fee_mode', 'late_fee_per_hour', 'late_fee_per_day'] as $key) {
+        foreach (['payment_deadline_minutes', 'driver_fee_per_day', 'deposit_amount', 'delivery_fee', 'late_fee_mode', 'late_fee_per_hour', 'late_fee_per_day'] as $key) {
             Setting::set($key, $validated[$key]);
         }
         Setting::set('bank_info', $validated['bank_info'] ?? '');

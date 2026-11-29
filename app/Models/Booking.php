@@ -27,14 +27,24 @@ class Booking extends Model
     protected $fillable = [
         'user_id',
         'car_id',
+        'driver_id',
         'borrower_name',
         'borrower_phone',
         'start_date',
         'end_date',
         'total_days',
         'with_driver',
+        'pickup_type',
+        'pickup_location',
+        'delivery_address',
         'driver_fee',
+        'delivery_fee',
         'total_price',
+        'deposit_amount',
+        'deposit_status',
+        'ktp_image',
+        'sim_image',
+        'handover_photo',
         'booking_status',
         'payment_deadline',
         'notes',
@@ -53,9 +63,16 @@ class Booking extends Model
             'total_days' => 'integer',
             'with_driver' => 'boolean',
             'driver_fee' => 'decimal:2',
+            'delivery_fee' => 'decimal:2',
             'total_price' => 'decimal:2',
+            'deposit_amount' => 'decimal:2',
             'payment_deadline' => 'datetime',
         ];
+    }
+
+    public function driver(): BelongsTo
+    {
+        return $this->belongsTo(Driver::class);
     }
 
     /**
@@ -138,6 +155,19 @@ class Booking extends Model
     }
 
     /**
+     * Scope jadwal aktif: mengecualikan booking cancelled/completed dan pending yang sudah kedaluwarsa.
+     */
+    public function scopeActiveSchedule($query)
+    {
+        return $query->whereIn('booking_status', ['pending', 'confirmed', 'ongoing'])
+            ->where(function ($pendingQ) {
+                $pendingQ->where('booking_status', '!=', 'pending')
+                    ->orWhereNull('payment_deadline')
+                    ->orWhere('payment_deadline', '>', now());
+            });
+    }
+
+    /**
      * Periksa apakah mobil sudah dipesan pada rentang waktu yang bertabrakan.
      */
     public static function hasDateConflict(int $carId, string $startDate, string $endDate, ?int $ignoreBookingId = null): bool
@@ -147,7 +177,7 @@ class Booking extends Model
 
         return static::query()
             ->where('car_id', $carId)
-            ->whereIn('booking_status', ['pending', 'confirmed', 'ongoing'])
+            ->activeSchedule()
             ->when($ignoreBookingId, fn ($q) => $q->where('id', '!=', $ignoreBookingId))
             ->where('start_date', '<', $end)
             ->where('end_date', '>', $start)

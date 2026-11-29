@@ -83,14 +83,12 @@
 
         {{-- Tombol Detail dan Rental --}}
         <div class="mt-5 pt-1 grid grid-cols-2 gap-2">
-            <button
-                type="button"
-                data-gallery='@json($galleryUrls)'
-                onclick="showCarDetailModal('{{ addslashes($carName) }}', '{{ addslashes($car->brand) }}', 'Rp {{ number_format($carPrice, 0, ',', '.') }} / hari', '{{ $carSeats }} Kursi', '{{ $carTrans }}', '{{ addslashes($carCategory) }}', '{{ $carImgSrc }}', '{{ $car->year }}', '{{ $car->plate_number }}', '{{ $car->id }}', '{{ $car->status }}', this)"
-                class="w-full py-2.5 px-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm rounded-xl transition-all duration-150 flex items-center justify-center gap-2 cursor-pointer"
+            <a
+                href="{{ route('cars.show', $car) }}"
+                class="w-full py-2.5 px-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm rounded-xl transition-all duration-150 flex items-center justify-center gap-2"
             >
                 <span>Lihat Detail</span>
-            </button>
+            </a>
 
             @auth
                 @if (in_array(auth()->user()->role, ['customer', 'admin', 'staff'], true) && $car->status === 'available')

@@ -113,6 +113,13 @@
 
                 {{-- Sisi Kanan: User Info & Actions --}}
                 <div class="flex items-center gap-3">
+                    @php $unreadCount = auth()->user()->unreadNotifications()->count(); @endphp
+                    <a href="{{ route('notifications.index') }}" title="Notifikasi" class="relative p-2 rounded-xl text-slate-500 hover:text-blue-600 hover:bg-slate-50 transition-colors">
+                        <i data-lucide="bell" class="w-4 h-4"></i>
+                        @if($unreadCount > 0)
+                            <span class="absolute -top-0.5 -right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white">{{ $unreadCount }}</span>
+                        @endif
+                    </a>
                     <a href="{{ route('profile.edit') }}" title="Edit Profil" class="flex items-center gap-2.5 text-right group hover:bg-slate-50 px-2 py-1 rounded-xl transition-colors">
                         <div>
                             <span class="block text-xs font-bold text-slate-800 leading-tight group-hover:text-blue-600">{{ Auth::user()->name }}</span>

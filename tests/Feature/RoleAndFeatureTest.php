@@ -119,7 +119,7 @@ class RoleAndFeatureTest extends TestCase
         $this->assertEquals(300000, (float) $booking->driver_fee);
         $this->assertEquals(2 * 350000 + 300000, (float) $booking->total_price);
         $this->assertNotNull($booking->payment_deadline);
-        $this->assertEquals((float) $booking->total_price, (float) $booking->payment->amount);
+        $this->assertEquals((float) $booking->total_price + (float) $booking->deposit_amount, (float) $booking->payment->amount);
     }
 
     public function test_borrower_fields_and_service_type_are_required(): void
@@ -238,6 +238,7 @@ class RoleAndFeatureTest extends TestCase
 
         $this->actingAs($admin)->put(route('admin.settings.update'), [
             'payment_deadline_minutes' => 90, 'driver_fee_per_day' => 200000,
+            'deposit_amount' => 300000, 'delivery_fee' => 50000,
             'late_fee_mode' => 'day', 'late_fee_per_hour' => 30000, 'late_fee_per_day' => 150000,
             'bank_info' => 'BCA 111',
         ])->assertSessionHasNoErrors();

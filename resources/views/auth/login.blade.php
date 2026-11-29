@@ -145,6 +145,7 @@
                         >
                         <span class="text-xs font-medium text-slate-600">Ingat Saya di Perangkat Ini</span>
                     </label>
+                    <a href="{{ route('password.request') }}" class="text-xs font-semibold text-blue-600 hover:underline">Lupa password?</a>
                 </div>
 
                 {{-- Submit Button --}}

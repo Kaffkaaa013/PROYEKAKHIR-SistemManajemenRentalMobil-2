@@ -24,6 +24,7 @@ use Illuminate\Support\Facades\Route;
 
 // Halaman Utama & Detail Mobil (publik, menampilkan ulasan)
 Route::get('/', [HomepageController::class, 'index'])->name('homepage');
+Route::get('/cars', [CarCatalogController::class, 'index'])->name('cars.index');
 Route::get('/cars/{car}', [CarCatalogController::class, 'show'])->name('cars.show');
 
 // Rute Autentikasi untuk Tamu (Guest)
@@ -84,6 +85,7 @@ Route::middleware(['auth', 'role:admin,staff'])->prefix('admin')->name('admin.')
     // CRUD Mobil & Kategori
     Route::resource('cars', AdminCarController::class)->except(['show']);
     Route::resource('categories', AdminCategoryController::class)->only(['index', 'store', 'update', 'destroy']);
+    Route::resource('drivers', \App\Http\Controllers\Admin\DriverController::class)->only(['index', 'store', 'update', 'destroy']);
 
     // Kelola Booking, Serah Terima, dan Pengembalian
     Route::get('/rentals', [AdminRentalController::class, 'index'])->name('rentals.index');
@@ -124,6 +126,7 @@ Route::middleware(['auth', 'role:customer'])->prefix('customer')->name('customer
     Route::get('/rentals/create', [CustomerRentalController::class, 'create'])->name('rentals.create');
     Route::post('/rentals', [CustomerRentalController::class, 'store'])->name('rentals.store');
     Route::get('/rentals/{booking}', [CustomerRentalController::class, 'show'])->name('rentals.show');
+    Route::get('/rentals/{booking}/invoice', [CustomerRentalController::class, 'invoice'])->name('rentals.invoice');
     Route::post('/rentals/{booking}/request-return', [App\Http\Controllers\Customer\RentalController::class, 'requestReturn'])
     ->name('rentals.request-return');
     Route::post('/rentals/{booking}/cancel', [CustomerRentalController::class, 'cancel'])->name('rentals.cancel');
@@ -144,4 +147,16 @@ Route::middleware(['auth', 'role:customer'])->prefix('customer')->name('customer
     // Ulasan (hanya untuk booking completed milik sendiri)
     Route::get('/rentals/{booking}/review', [CustomerReviewController::class, 'create'])->name('reviews.create');
     Route::post('/rentals/{booking}/review', [CustomerReviewController::class, 'store'])->name('reviews.store');
+});
+
+Route::middleware('auth')->group(function () {
+    Route::get('/notifications', [\App\Http\Controllers\NotificationController::class, 'index'])->name('notifications.index');
+    Route::post('/notifications/read', [\App\Http\Controllers\NotificationController::class, 'markAllRead'])->name('notifications.read');
+});
+
+Route::middleware('guest')->group(function () {
+    Route::get('/forgot-password', [AuthController::class, 'showForgotPasswordForm'])->name('password.request');
+    Route::post('/forgot-password', [AuthController::class, 'sendResetLink'])->name('password.email');
+    Route::get('/reset-password/{token}', [AuthController::class, 'showResetPasswordForm'])->name('password.reset');
+    Route::post('/reset-password', [AuthController::class, 'resetPassword'])->name('password.update');
 });

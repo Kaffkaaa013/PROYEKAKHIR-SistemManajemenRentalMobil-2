@@ -232,6 +232,14 @@
                         <span class="font-bold uppercase {{ $booking->payment->payment_status === 'verified' ? 'text-emerald-600' : ($booking->payment->payment_status === 'rejected' ? 'text-rose-600' : 'text-amber-600') }}">
                             {{ $booking->payment->payment_status }}
                         </span>
+                    @if ($booking->payment->payment_status === 'verified')
+                        <div class="mt-3">
+                            <a href="{{ route('customer.rentals.invoice', $booking) }}" target="_blank"
+                               class="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700">
+                                Download / Cetak Invoice PDF
+                            </a>
+                        </div>
+                    @endif
                     </div>
                 </div>
 

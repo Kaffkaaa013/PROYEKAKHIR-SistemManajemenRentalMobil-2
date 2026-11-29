@@ -215,4 +215,47 @@
             </div>
         </div>
     </div>
+    <div class="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <div class="lg:col-span-2 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            <h2 class="text-sm font-bold uppercase tracking-wider text-slate-700 mb-4">Grafik Pendapatan (6 Bulan Terakhir)</h2>
+            <canvas id="revenueChart" height="110"></canvas>
+        </div>
+        <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            <h2 class="text-sm font-bold uppercase tracking-wider text-slate-700 mb-4">Okupansi Armada</h2>
+            <canvas id="fleetChart" height="180"></canvas>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script>
+        new Chart(document.getElementById('revenueChart'), {
+            type: 'bar',
+            data: {
+                labels: @json($chartLabels ?? []),
+                datasets: [{
+                    label: 'Pendapatan (Rp)',
+                    data: @json($chartRevenue ?? []),
+                    backgroundColor: '#2563eb',
+                    borderRadius: 8,
+                }]
+            },
+            options: { responsive: true, plugins: { legend: { display: false } } }
+        });
+
+        new Chart(document.getElementById('fleetChart'), {
+            type: 'doughnut',
+            data: {
+                labels: ['Tersedia', 'Disewa', 'Perawatan'],
+                datasets: [{
+                    data: [
+                        {{ $fleetOccupancy['available'] ?? 0 }},
+                        {{ $fleetOccupancy['rented'] ?? 0 }},
+                        {{ $fleetOccupancy['maintenance'] ?? 0 }}
+                    ],
+                    backgroundColor: ['#10b981', '#f59e0b', '#ef4444'],
+                }]
+            },
+            options: { responsive: true }
+        });
+    </script>
 @endsection

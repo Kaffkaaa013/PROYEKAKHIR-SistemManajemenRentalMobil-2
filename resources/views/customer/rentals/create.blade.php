@@ -100,6 +100,41 @@
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label for="pickup_type" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Metode Pengambilan</label>
+                            <select name="pickup_type" id="pickup_type" onchange="document.getElementById('delivery-box').classList.toggle('hidden', this.value !== 'delivery')" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-blue-500">
+                                <option value="office" {{ old('pickup_type', 'office') === 'office' ? 'selected' : '' }}>Ambil di Kantor / Titik Temu</option>
+                                <option value="delivery" {{ old('pickup_type') === 'delivery' ? 'selected' : '' }}>Antar ke Alamat (Delivery)</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="pickup_location" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Titik Penjemputan</label>
+                            <select name="pickup_location" id="pickup_location" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-blue-500">
+                                <option value="Kantor Pusat (Jakarta Pusat)">Kantor Pusat (Jakarta Pusat)</option>
+                                <option value="Bandara Soekarno-Hatta">Bandara Soekarno-Hatta</option>
+                                <option value="Bandara Halim Perdanakusuma">Bandara Halim Perdanakusuma</option>
+                                <option value="Stasiun Gambir">Stasiun Gambir</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div id="delivery-box" class="{{ old('pickup_type') === 'delivery' ? '' : 'hidden' }}">
+                        <label for="delivery_address" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Alamat Pengantaran *</label>
+                        <textarea name="delivery_address" id="delivery_address" rows="2" placeholder="Masukkan alamat lengkap pengantaran mobil..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-blue-500">{{ old('delivery_address') }}</textarea>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div>
+                            <label for="ktp_image" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Foto KTP (Opsional, maks 2MB)</label>
+                            <input type="file" name="ktp_image" id="ktp_image" accept="image/*" class="w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-slate-100 file:font-semibold hover:file:bg-slate-200">
+                        </div>
+                        <div>
+                            <label for="sim_image" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Foto SIM A (Opsional, maks 2MB)</label>
+                            <input type="file" name="sim_image" id="sim_image" accept="image/*" class="w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-slate-100 file:font-semibold hover:file:bg-slate-200">
+                        </div>
+                    </div>
+
                     <div>
                         <label for="payment_method" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Metode Pembayaran *</label>
                         <select name="payment_method" id="payment_method" required

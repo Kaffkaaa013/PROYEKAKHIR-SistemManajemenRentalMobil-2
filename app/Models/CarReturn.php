@@ -35,6 +35,8 @@ class CarReturn extends Model
         'fine_proof_image',
         'fine_paid_at',
         'return_status',
+        'return_photo',
+        'deposit_refunded',
     ];
 
     /**

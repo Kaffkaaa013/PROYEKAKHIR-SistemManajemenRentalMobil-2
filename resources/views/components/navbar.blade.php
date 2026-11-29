@@ -12,10 +12,10 @@
 
             {{-- Desktop Navigation Links --}}
             <div class="hidden md:flex items-center gap-8">
-                <a href="{{ route('homepage') }}" class="text-blue-600 font-semibold relative py-1 after:content-[''] after:absolute after:bottom-0 after:left-0 after:w-full after:h-0.5 after:bg-blue-600 after:rounded-full">
+                <a href="{{ route('homepage') }}" class="{{ request()->routeIs('homepage') ? 'text-blue-600 font-semibold relative py-1 after:content-[\'\'] after:absolute after:bottom-0 after:left-0 after:w-full after:h-0.5 after:bg-blue-600 after:rounded-full' : 'text-slate-600 hover:text-blue-600 font-medium transition-colors' }}">
                     Beranda
                 </a>
-                <a href="{{ route('homepage') }}#katalog" class="text-slate-600 hover:text-blue-600 font-medium transition-colors">
+                <a href="{{ route('cars.index') }}" class="{{ request()->routeIs('cars.*') ? 'text-blue-600 font-semibold relative py-1 after:content-[\'\'] after:absolute after:bottom-0 after:left-0 after:w-full after:h-0.5 after:bg-blue-600 after:rounded-full' : 'text-slate-600 hover:text-blue-600 font-medium transition-colors' }}">
                     Daftar Mobil
                 </a>
                 <a href="{{ route('homepage') }}#keunggulan" class="text-slate-600 hover:text-blue-600 font-medium transition-colors">
@@ -97,8 +97,8 @@
     {{-- Mobile Dropdown Menu --}}
     <div id="mobileMenu" class="hidden md:hidden bg-white border-t border-slate-100 shadow-xl transition-all">
         <div class="px-5 py-4 space-y-3">
-            <a href="{{ route('homepage') }}" class="block font-semibold text-blue-600 py-2 border-b border-slate-50">Beranda</a>
-            <a href="{{ route('homepage') }}#katalog" class="block font-medium text-slate-600 hover:text-blue-600 py-2 border-b border-slate-50" onclick="closeMobileMenu()">Daftar Mobil</a>
+            <a href="{{ route('homepage') }}" class="block py-2 border-b border-slate-50 {{ request()->routeIs('homepage') ? 'font-semibold text-blue-600' : 'font-medium text-slate-600 hover:text-blue-600' }}">Beranda</a>
+            <a href="{{ route('cars.index') }}" class="block py-2 border-b border-slate-50 {{ request()->routeIs('cars.*') ? 'font-semibold text-blue-600' : 'font-medium text-slate-600 hover:text-blue-600' }}" onclick="closeMobileMenu()">Daftar Mobil</a>
             <a href="{{ route('homepage') }}#keunggulan" class="block font-medium text-slate-600 hover:text-blue-600 py-2 border-b border-slate-50" onclick="closeMobileMenu()">Keunggulan</a>
             <a href="{{ route('homepage') }}#tentang" class="block font-medium text-slate-600 hover:text-blue-600 py-2 border-b border-slate-50" onclick="closeMobileMenu()">Tentang Kami</a>
             <a href="{{ route('homepage') }}#kontak" class="block font-medium text-slate-600 hover:text-blue-600 py-2" onclick="closeMobileMenu()">Kontak</a>

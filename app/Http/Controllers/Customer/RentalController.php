@@ -83,6 +83,11 @@ class RentalController extends Controller
             'start_date' => ['required', 'date', 'after_or_equal:' . now()->subMinutes(5)->toDateTimeString()],
             'end_date' => ['required', 'date', 'after:start_date'],
             'service_type' => ['required', 'in:self_drive,with_driver'],
+            'pickup_type' => ['nullable', 'in:office,delivery'],
+            'pickup_location' => ['nullable', 'string', 'max:150'],
+            'delivery_address' => ['nullable', 'required_if:pickup_type,delivery', 'string', 'max:500'],
+            'ktp_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'sim_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'payment_method' => ['required', 'in:Transfer Bank,E-Wallet,Tunai'],
             'proof_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'notes' => ['nullable', 'string', 'max:500'],
@@ -123,7 +128,20 @@ class RentalController extends Controller
             $proofPath = PublicStorageService::store($request->file('proof_image'), 'payments');
         }
 
-        $booking = DB::transaction(function () use ($request, $car, $validated, $pricing, $withDriver, $proofPath): Booking {
+        $ktpPath = $request->hasFile('ktp_image')
+            ? PublicStorageService::store($request->file('ktp_image'), 'documents')
+            : null;
+
+        $simPath = $request->hasFile('sim_image')
+            ? PublicStorageService::store($request->file('sim_image'), 'documents')
+            : null;
+
+        $depositAmount = (float) (Setting::get('deposit_amount') ?? 300000);
+        $pickupType = $validated['pickup_type'] ?? 'office';
+        $deliveryFee = $pickupType === 'delivery' ? (float) (Setting::get('delivery_fee') ?? 50000) : 0;
+        $grandTotal = $pricing['total'] + $deliveryFee;
+
+        $booking = DB::transaction(function () use ($request, $car, $validated, $pricing, $withDriver, $proofPath, $ktpPath, $simPath, $depositAmount, $pickupType, $deliveryFee, $grandTotal): Booking {
             $booking = Booking::create([
                 'user_id' => $request->user()->id,
                 'car_id' => $car->id,
@@ -133,8 +151,16 @@ class RentalController extends Controller
                 'end_date' => $validated['end_date'],
                 'total_days' => $pricing['days'],
                 'with_driver' => $withDriver,
+                'pickup_type' => $pickupType,
+                'pickup_location' => $validated['pickup_location'] ?? 'Kantor Pusat',
+                'delivery_address' => $validated['delivery_address'] ?? null,
                 'driver_fee' => $pricing['driver_fee'],
-                'total_price' => $pricing['total'],
+                'delivery_fee' => $deliveryFee,
+                'total_price' => $grandTotal,
+                'deposit_amount' => $depositAmount,
+                'deposit_status' => 'unpaid',
+                'ktp_image' => $ktpPath,
+                'sim_image' => $simPath,
                 'booking_status' => 'pending',
                 'payment_deadline' => now()->addMinutes((int) Setting::get('payment_deadline_minutes')),
                 'notes' => $validated['notes'] ?? null,
@@ -143,7 +169,7 @@ class RentalController extends Controller
             Payment::create([
                 'booking_id' => $booking->id,
                 'payment_method' => $validated['payment_method'],
-                'amount' => $pricing['total'],
+                'amount' => $grandTotal + $depositAmount,
                 'proof_image' => $proofPath,
                 'payment_status' => 'pending',
                 'paid_at' => $proofPath ? now() : null,
@@ -151,6 +177,16 @@ class RentalController extends Controller
 
             return $booking;
         });
+
+        \App\Models\User::whereIn('role', [\App\Models\User::ROLE_ADMIN, \App\Models\User::ROLE_STAFF])
+            ->each(function ($staff) use ($booking) {
+                $staff->notify(new \App\Notifications\BookingStatusNotification(
+                    'Booking Baru Masuk',
+                    "Booking #{$booking->id} oleh {$booking->borrower_name} menunggu verifikasi.",
+                    route('admin.rentals.show', $booking),
+                    'info'
+                ));
+            });
 
         return redirect()
             ->route('customer.rentals.show', $booking)
@@ -247,5 +283,18 @@ class RentalController extends Controller
             ->get();
 
         return view('customer.returns.index', compact('bookings'));
+    }
+
+    /**
+     * Tampilkan invoice / struk transaksi siap cetak PDF setelah pembayaran terverifikasi.
+     */
+    public function invoice(Request $request, Booking $booking): View
+    {
+        abort_unless($booking->user_id === $request->user()->id, 403);
+
+        $booking->load(['car.category', 'payment', 'driver', 'user', 'carReturn']);
+        abort_unless($booking->payment && $booking->payment->payment_status === 'verified', 403, 'Invoice hanya tersedia setelah pembayaran diverifikasi.');
+
+        return view('invoices.booking', compact('booking'));
     }
 }

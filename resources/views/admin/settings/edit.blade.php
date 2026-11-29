@@ -32,6 +32,14 @@
                     <label class="block text-xs font-bold text-slate-700 mb-1">Tarif Jasa Sopir per Hari (Rp) *</label>
                     <input type="number" name="driver_fee_per_day" min="0" step="1000" required value="{{ old('driver_fee_per_day', (int) $settings['driver_fee_per_day']) }}" class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm">
                 </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Deposit / Jaminan (Rp)</label>
+                    <input type="number" name="deposit_amount" min="0" step="10000" required value="{{ old('deposit_amount', (int) $settings['deposit_amount']) }}" class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Biaya Antar-Jemput (Rp)</label>
+                    <input type="number" name="delivery_fee" min="0" step="5000" required value="{{ old('delivery_fee', (int) $settings['delivery_fee']) }}" class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm">
+                </div>
             </div>
         </div>
 

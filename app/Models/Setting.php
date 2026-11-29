@@ -17,6 +17,8 @@ class Setting extends Model
     public const DEFAULTS = [
         'payment_deadline_minutes' => 60,
         'driver_fee_per_day' => 150000,
+        'deposit_amount' => 300000,
+        'delivery_fee' => 50000,
         'late_fee_mode' => 'hour',          // hour | day
         'late_fee_per_hour' => 25000,
         'late_fee_per_day' => 100000,

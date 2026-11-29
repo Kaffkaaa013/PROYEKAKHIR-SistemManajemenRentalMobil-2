@@ -17,15 +17,23 @@ class FineController extends Controller
     public function index(Request $request): View
     {
         $status = $request->query('status', 'waiting');
+        $search = $request->query('search');
 
         $fines = CarReturn::with(['booking.user', 'booking.car'])
             ->where('total_fine', '>', 0)
             ->when(in_array($status, ['unpaid', 'waiting', 'paid'], true), fn ($q) => $q->where('fine_status', $status))
+            ->when($search, function ($q) use ($search) {
+                $q->whereHas('booking', function ($b) use ($search) {
+                    $b->where('borrower_name', 'like', "%{$search}%")
+                        ->orWhereHas('user', fn ($u) => $u->where('name', 'like', "%{$search}%"))
+                        ->orWhereHas('car', fn ($c) => $c->where('brand', 'like', "%{$search}%")->orWhere('model', 'like', "%{$search}%"));
+                });
+            })
             ->latest('updated_at')
             ->paginate(12)
             ->withQueryString();
 
-        return view('admin.fines.index', compact('fines', 'status'));
+        return view('admin.fines.index', compact('fines', 'status', 'search'));
     }
 
     /**
@@ -41,6 +49,15 @@ class FineController extends Controller
             'fine_status' => 'paid',
             'fine_paid_at' => $carReturn->fine_paid_at ?? now(),
         ]);
+
+        if ($carReturn->booking?->user) {
+            $carReturn->booking->user->notify(new \App\Notifications\BookingStatusNotification(
+                'Denda Terverifikasi',
+                "Pelunasan denda untuk booking #{$carReturn->booking->id} telah diverifikasi.",
+                route('customer.fines.index'),
+                'success'
+            ));
+        }
 
         return back()->with('success', 'Pelunasan denda diverifikasi.');
     }

@@ -37,45 +37,40 @@
                     </p>
                 </div>
 
-                {{-- Widget Filter & Pencarian Sederhana --}}
-                <div class="bg-white/90 backdrop-blur-md p-2.5 sm:p-3 rounded-2xl sm:rounded-full shadow-lg border border-white/80 max-w-xl">
-                    <form onsubmit="event.preventDefault(); triggerSearch();" class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-                        {{-- Input Pencarian Nama / Merek Mobil --}}
-                        <div class="flex-1 flex items-center gap-2.5 px-3 py-2 sm:py-1">
-                            <i data-lucide="search" class="w-5 h-5 text-slate-400 shrink-0"></i>
-                            <input
-                                type="text"
-                                id="searchInput"
-                                placeholder="Cari nama atau merek mobil..."
-                                class="w-full bg-transparent border-none text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-0 font-medium"
-                                oninput="filterCars()"
-                            >
+                {{-- Widget Filter & Pencarian Katalog --}}
+                <div class="bg-white/95 backdrop-blur-md p-3 rounded-2xl shadow-lg border border-white/80 max-w-xl">
+                    <form action="{{ route('cars.index') }}" method="GET" class="space-y-2">
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                            <div class="sm:col-span-2 flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200">
+                                <i data-lucide="search" class="w-4 h-4 text-slate-400 shrink-0"></i>
+                                <input
+                                    type="text"
+                                    name="search"
+                                    placeholder="Cari nama atau merek..."
+                                    class="w-full bg-transparent border-none text-xs sm:text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-0 font-medium"
+                                >
+                            </div>
+
+                            <div class="px-2.5 py-2 rounded-xl bg-slate-50 border border-slate-200 flex items-center">
+                                <select
+                                    name="category_id"
+                                    class="w-full bg-transparent border-none text-xs text-slate-700 font-medium focus:outline-none focus:ring-0 cursor-pointer"
+                                >
+                                    <option value="">Semua Tipe</option>
+                                    @foreach($categories as $cat)
+                                        <option value="{{ $cat->id }}">{{ $cat->name }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
                         </div>
 
-                        {{-- Dropdown Kategori Cepat --}}
-                        <div class="border-t sm:border-t-0 sm:border-l border-slate-200 px-3 py-2 sm:py-1 flex items-center gap-2">
-                            <i data-lucide="sliders-horizontal" class="w-4 h-4 text-slate-400 shrink-0"></i>
-                            <select
-                                id="categorySelect"
-                                onchange="filterCars()"
-                                class="bg-transparent border-none text-xs sm:text-sm text-slate-700 font-medium focus:outline-none focus:ring-0 cursor-pointer pr-4"
-                            >
-                                <option value="all">Semua Tipe</option>
-                                @foreach($categories as $cat)
-                                    <option value="{{ $cat->name }}">{{ $cat->name }}</option>
-                                @endforeach
-                            </select>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                            <input type="date" name="start_date" min="{{ now()->format('Y-m-d') }}" title="Tanggal Mulai" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700">
+                            <input type="date" name="end_date" min="{{ now()->format('Y-m-d') }}" title="Tanggal Selesai" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700">
+                            <button type="submit" class="w-full px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl transition-colors cursor-pointer">
+                                Cari Mobil
+                            </button>
                         </div>
-
-                        {{-- Tombol Cari Mobil --}}
-                        <button
-                            type="button"
-                            onclick="triggerSearch()"
-                            class="px-6 py-3 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white rounded-xl sm:rounded-full font-semibold text-sm flex items-center justify-center gap-2 shadow-md hover:shadow transition-all shrink-0 cursor-pointer"
-                        >
-                            <i data-lucide="search" class="w-4 h-4"></i>
-                            <span>Cari Mobil</span>
-                        </button>
                     </form>
                 </div>
 
@@ -360,88 +355,7 @@
     </div>
 </section>
 
-{{-- =========================================================================
-     MODAL POPUP DETAIL MOBIL
-     ========================================================================= --}}
-<div id="carDetailModal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-white rounded-3xl max-w-lg w-full overflow-hidden shadow-2xl border border-slate-100 transform transition-all">
-        {{-- Header Modal --}}
-        <div class="p-6 border-b border-slate-100 flex justify-between items-center bg-slate-50">
-            <div>
-                <span id="modalCategory" class="text-xs font-bold text-blue-600 uppercase tracking-widest bg-blue-100/60 px-2.5 py-0.5 rounded-full"></span>
-                <h3 id="modalTitle" class="text-xl font-bold text-slate-900 mt-1"></h3>
-            </div>
-            <button
-                type="button"
-                onclick="closeCarDetailModal()"
-                class="w-8 h-8 rounded-full bg-slate-200/80 text-slate-600 hover:bg-slate-300 flex items-center justify-center transition-colors cursor-pointer"
-                aria-label="Tutup Detail"
-            >
-                <i data-lucide="x" class="w-4 h-4"></i>
-            </button>
-        </div>
 
-        {{-- Isi Modal --}}
-        <div class="p-6 space-y-4">
-            <div class="h-48 bg-slate-50 rounded-2xl flex items-center justify-center p-4">
-                <img id="modalImage" src="" alt="Mobil" class="max-h-40 w-auto object-contain">
-            </div>
-            <div id="modalGallery" class="hidden flex items-center gap-2 overflow-x-auto pb-1"></div>
-
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs pt-2">
-                <div class="p-3 bg-slate-50 rounded-xl text-center">
-                    <span class="text-slate-400 block mb-0.5">Kapasitas</span>
-                    <span id="modalSeats" class="font-bold text-slate-800"></span>
-                </div>
-                <div class="p-3 bg-slate-50 rounded-xl text-center">
-                    <span class="text-slate-400 block mb-0.5">Transmisi</span>
-                    <span id="modalTransmission" class="font-bold text-slate-800"></span>
-                </div>
-                <div class="p-3 bg-slate-50 rounded-xl text-center">
-                    <span class="text-slate-400 block mb-0.5">Tahun</span>
-                    <span id="modalYear" class="font-bold text-slate-800"></span>
-                </div>
-                <div class="p-3 bg-slate-50 rounded-xl text-center">
-                    <span class="text-slate-400 block mb-0.5">No. Plat</span>
-                    <span id="modalPlate" class="font-bold text-slate-800 font-mono"></span>
-                </div>
-            </div>
-
-            <div class="p-4 bg-blue-50/60 rounded-2xl border border-blue-100/80 flex justify-between items-center">
-                <div>
-                    <span class="text-xs text-slate-500">Tarif Sewa Harian</span>
-                    <div id="modalPrice" class="text-xl font-black text-[#0f2557]"></div>
-                </div>
-                <span id="modalCarStatus" class="text-xs font-semibold px-2.5 py-1 bg-emerald-100 text-emerald-800 rounded-full">Unit Tersedia</span>
-            </div>
-
-        </div>
-
-        {{-- Footer Modal --}}
-        <div class="p-4 bg-slate-50 border-t border-slate-100 flex flex-col-reverse sm:flex-row justify-between gap-2">
-            <button
-                type="button"
-                onclick="closeCarDetailModal()"
-                class="px-5 py-2.5 bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold text-xs rounded-xl transition-colors cursor-pointer"
-            >
-                Tutup
-            </button>
-            @auth
-                @if (in_array(auth()->user()->role, ['customer', 'admin', 'staff'], true))
-                    <a id="modalRentalButton" data-rental-url="{{ route(auth()->user()->isStaffOrAdmin() ? 'admin.rentals.create' : 'customer.rentals.create', ['car_id' => '__CAR_ID__']) }}" href="#" class="hidden px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-sm transition-colors items-center justify-center gap-2">
-                        <i data-lucide="car-front" class="w-4 h-4"></i>
-                        Rental Mobil Ini
-                    </a>
-                @endif
-            @else
-                <a id="modalRentalButton" href="{{ route('login') }}" class="hidden px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-sm transition-colors items-center justify-center gap-2">
-                    <i data-lucide="car-front" class="w-4 h-4"></i>
-                    Login untuk Rental
-                </a>
-            @endauth
-        </div>
-    </div>
-</div>
 
 @endsection
 
@@ -450,26 +364,16 @@
     // State Filter Aktif
     let currentCategory = 'all';
 
-    // Filter Mobil Berdasarkan Input Text & Kategori
+    // Filter Mobil Berdasarkan Tab Kategori
     function filterCars() {
-        const query = (document.getElementById('searchInput')?.value || '').toLowerCase().trim();
-        const selectCategory = document.getElementById('categorySelect')?.value || 'all';
-
-        // Sinkronisasi kategori aktif dari tab atau select
-        const activeCategory = (selectCategory !== 'all') ? selectCategory : currentCategory;
-
         const cards = document.querySelectorAll('.car-card-item');
         let visibleCount = 0;
 
         cards.forEach(card => {
-            const name = card.dataset.name || '';
-            const brand = card.dataset.brand || '';
             const category = card.dataset.category || '';
+            const matchesCategory = currentCategory === 'all' || category === currentCategory;
 
-            const matchesQuery = query === '' || name.includes(query) || brand.includes(query);
-            const matchesCategory = activeCategory === 'all' || category === activeCategory;
-
-            if (matchesQuery && matchesCategory) {
+            if (matchesCategory) {
                 card.style.display = '';
                 visibleCount++;
             } else {
@@ -477,7 +381,6 @@
             }
         });
 
-        // Tampilkan pesan kosong jika tidak ada hasil
         const noResults = document.getElementById('noResultsMessage');
         if (visibleCount === 0) {
             noResults.classList.remove('hidden');
@@ -510,15 +413,6 @@
         filterCars();
     }
 
-    // Trigger Tombol Cari Mobil (Scroll ke katalog & terapkan filter)
-    function triggerSearch() {
-        filterCars();
-        const katalogSection = document.getElementById('katalog');
-        if (katalogSection) {
-            katalogSection.scrollIntoView({ behavior: 'smooth' });
-        }
-    }
-
     // Reset Semua Filter
     function resetFilters() {
         const searchInput = document.getElementById('searchInput');
@@ -530,83 +424,5 @@
         setCategoryFilter('all', document.querySelector('.category-tab[data-category="all"]'));
     }
 
-    // Modal Detail Mobil (Tampilan Saja + Galeri Foto)
-    function showCarDetailModal(name, brand, price, seats, transmission, category, image, year, plate, carId, carStatus, triggerBtn) {
-        document.getElementById('modalTitle').textContent = name;
-        document.getElementById('modalCategory').textContent = category;
-        document.getElementById('modalPrice').textContent = price;
-        document.getElementById('modalSeats').textContent = seats;
-        document.getElementById('modalTransmission').textContent = transmission;
-        document.getElementById('modalImage').src = image;
-        document.getElementById('modalYear').textContent = year || '-';
-        document.getElementById('modalPlate').textContent = plate || '-';
-
-        // Render thumbnail galeri foto tambahan jika ada
-        const galleryContainer = document.getElementById('modalGallery');
-        if (galleryContainer) {
-            galleryContainer.innerHTML = '';
-            let galleryUrls = [];
-            try {
-                galleryUrls = triggerBtn && triggerBtn.dataset.gallery ? JSON.parse(triggerBtn.dataset.gallery) : [];
-            } catch (e) {
-                galleryUrls = [];
-            }
-
-            if (galleryUrls.length > 1) {
-                galleryContainer.classList.remove('hidden');
-                galleryUrls.forEach((url, idx) => {
-                    const thumb = document.createElement('button');
-                    thumb.type = 'button';
-                    thumb.className = `shrink-0 w-16 h-12 rounded-xl border-2 overflow-hidden bg-slate-50 p-1 cursor-pointer transition-all ${idx === 0 ? 'border-blue-600' : 'border-slate-200 hover:border-blue-400'}`;
-                    thumb.innerHTML = `<img src="${url}" alt="Foto ${idx + 1}" class="w-full h-full object-contain">`;
-                    thumb.onclick = () => {
-                        document.getElementById('modalImage').src = url;
-                        galleryContainer.querySelectorAll('button').forEach(b => {
-                            b.classList.remove('border-blue-600');
-                            b.classList.add('border-slate-200');
-                        });
-                        thumb.classList.remove('border-slate-200');
-                        thumb.classList.add('border-blue-600');
-                    };
-                    galleryContainer.appendChild(thumb);
-                });
-            } else {
-                galleryContainer.classList.add('hidden');
-            }
-        }
-
-        const statusBadge = document.getElementById('modalCarStatus');
-        const rentalButton = document.getElementById('modalRentalButton');
-        const isAvailable = carStatus === 'available';
-        statusBadge.textContent = isAvailable ? 'Unit Tersedia' : (carStatus === 'maintenance' ? 'Dalam Perawatan' : 'Tidak Tersedia');
-        statusBadge.className = isAvailable
-            ? 'text-xs font-semibold px-2.5 py-1 bg-emerald-100 text-emerald-800 rounded-full'
-            : 'text-xs font-semibold px-2.5 py-1 bg-slate-100 text-slate-600 rounded-full';
-
-        if (rentalButton) {
-            rentalButton.classList.toggle('hidden', !isAvailable);
-            rentalButton.style.display = isAvailable ? 'inline-flex' : 'none';
-            if (isAvailable && rentalButton.dataset.rentalUrl) {
-                rentalButton.href = rentalButton.dataset.rentalUrl.replace('__CAR_ID__', carId);
-            }
-        }
-
-        document.getElementById('carDetailModal').classList.remove('hidden');
-        if (typeof lucide !== 'undefined') {
-            lucide.createIcons();
-        }
-    }
-
-    function closeCarDetailModal() {
-        document.getElementById('carDetailModal').classList.add('hidden');
-    }
-
-    // Tutup modal jika klik di luar area modal
-    window.addEventListener('click', function(e) {
-        const modal = document.getElementById('carDetailModal');
-        if (e.target === modal) {
-            closeCarDetailModal();
-        }
-    });
 </script>
 @endpush

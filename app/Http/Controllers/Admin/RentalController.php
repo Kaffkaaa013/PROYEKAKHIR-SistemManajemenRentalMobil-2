@@ -6,9 +6,11 @@ use App\Http\Controllers\Controller;
 use App\Models\Booking;
 use App\Models\Car;
 use App\Models\CarReturn;
+use App\Models\Driver;
 use App\Models\Payment;
 use App\Models\Setting;
 use App\Models\User;
+use App\Services\PublicStorageService;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -26,13 +28,25 @@ class RentalController extends Controller
         Booking::expireOverdue();
 
         $status = $request->query('status');
+        $search = $request->query('search');
+        $date = $request->query('date');
 
-        $bookings = Booking::with(['user', 'car', 'payment', 'carReturn'])
+        $bookings = Booking::with(['user', 'car', 'payment', 'carReturn', 'driver'])
             ->when($status, fn ($q) => $q->where('booking_status', $status))
+            ->when($search, function ($q) use ($search) {
+                $q->where(function ($sub) use ($search) {
+                    $sub->where('borrower_name', 'like', "%{$search}%")
+                        ->orWhere('borrower_phone', 'like', "%{$search}%")
+                        ->orWhereHas('user', fn ($u) => $u->where('name', 'like', "%{$search}%"))
+                        ->orWhereHas('car', fn ($c) => $c->where('brand', 'like', "%{$search}%")->orWhere('model', 'like', "%{$search}%"));
+                });
+            })
+            ->when($date, fn ($q) => $q->whereDate('start_date', '<=', $date)->whereDate('end_date', '>=', $date))
             ->latest()
-            ->paginate(12);
+            ->paginate(12)
+            ->withQueryString();
 
-        return view('admin.rentals.index', compact('bookings', 'status'));
+        return view('admin.rentals.index', compact('bookings', 'status', 'search', 'date'));
     }
 
     /**
@@ -84,8 +98,9 @@ class RentalController extends Controller
         $withDriver = $request->boolean('with_driver');
         $pricing = Booking::calculatePricing($car, $validated['start_date'], $validated['end_date'], $withDriver);
         $isVerified = $validated['payment_status'] === 'verified';
+        $depositAmount = (float) Setting::get('deposit_amount');
 
-        $booking = DB::transaction(function () use ($validated, $car, $pricing, $withDriver, $isVerified): Booking {
+        $booking = DB::transaction(function () use ($validated, $car, $pricing, $withDriver, $isVerified, $depositAmount): Booking {
             $booking = Booking::create([
                 'user_id' => $validated['user_id'],
                 'car_id' => $car->id,
@@ -95,8 +110,13 @@ class RentalController extends Controller
                 'end_date' => $validated['end_date'],
                 'total_days' => $pricing['days'],
                 'with_driver' => $withDriver,
+                'pickup_type' => 'office',
+                'pickup_location' => 'Kantor Pusat',
                 'driver_fee' => $pricing['driver_fee'],
+                'delivery_fee' => 0,
                 'total_price' => $pricing['total'],
+                'deposit_amount' => $depositAmount,
+                'deposit_status' => $isVerified && $depositAmount > 0 ? 'held' : 'unpaid',
                 'booking_status' => $isVerified ? 'confirmed' : 'pending',
                 'payment_deadline' => $isVerified ? null : now()->addMinutes((int) Setting::get('payment_deadline_minutes')),
                 'notes' => $validated['notes'] ?? null,
@@ -105,7 +125,7 @@ class RentalController extends Controller
             Payment::create([
                 'booking_id' => $booking->id,
                 'payment_method' => $validated['payment_method'],
-                'amount' => $pricing['total'],
+                'amount' => $pricing['total'] + $depositAmount,
                 'payment_status' => $validated['payment_status'],
                 'paid_at' => $isVerified ? now() : null,
             ]);
@@ -129,14 +149,33 @@ class RentalController extends Controller
     /**
      * Serah terima mobil ke customer (Confirmed -> Ongoing).
      */
-    public function handover(Booking $booking): RedirectResponse
+    public function handover(Request $request, Booking $booking): RedirectResponse
     {
         if ($booking->booking_status !== 'confirmed') {
             return back()->with('error', 'Serah terima hanya dapat dilakukan untuk booking berstatus Confirmed.');
         }
 
-        DB::transaction(function () use ($booking): void {
-            $booking->update(['booking_status' => 'ongoing']);
+        $validated = $request->validate([
+            'driver_id' => ['nullable', 'exists:drivers,id'],
+            'handover_photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+        ]);
+
+        $handoverPhoto = $request->hasFile('handover_photo')
+            ? PublicStorageService::store($request->file('handover_photo'), 'handovers')
+            : $booking->handover_photo;
+
+        DB::transaction(function () use ($booking, $validated, $handoverPhoto): void {
+            $driverId = $booking->with_driver ? ($validated['driver_id'] ?? $booking->driver_id) : null;
+
+            $booking->update([
+                'booking_status' => 'ongoing',
+                'driver_id' => $driverId,
+                'handover_photo' => $handoverPhoto,
+            ]);
+
+            if ($driverId) {
+                Driver::where('id', $driverId)->update(['status' => 'on_duty']);
+            }
 
             CarReturn::updateOrCreate(
                 ['booking_id' => $booking->id],
@@ -148,6 +187,15 @@ class RentalController extends Controller
                 ]
             );
         });
+
+        if ($booking->user) {
+            $booking->user->notify(new \App\Notifications\BookingStatusNotification(
+                'Mobil Diserahkan (Ongoing)',
+                "Mobil untuk booking #{$booking->id} telah diserahkan. Selamat berkendara!",
+                route('customer.rentals.show', $booking),
+                'info'
+            ));
+        }
 
         return back()->with('success', 'Mobil berhasil diserahkan. Status sewa kini Ongoing.');
     }
@@ -166,6 +214,8 @@ class RentalController extends Controller
             'condition_description' => ['required', 'string', 'max:1000'],
             'damage_fee' => ['nullable', 'numeric', 'min:0', 'max:1000000000'],
             'late_fee_per_day' => ['nullable', 'numeric', 'min:0', 'max:1000000000'],
+            'deposit_refunded' => ['nullable', 'numeric', 'min:0', 'max:' . (float) $booking->deposit_amount],
+            'return_photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ], [
             'actual_return_date.required' => 'Waktu pengembalian aktual wajib diisi.',
             'condition_description.required' => 'Deskripsi kondisi mobil wajib diisi.',
@@ -176,8 +226,12 @@ class RentalController extends Controller
 
         $damageFee = (float) ($validated['damage_fee'] ?? 0);
         $totalFine = $lateFee + $damageFee;
+        $depositRefunded = (float) ($validated['deposit_refunded'] ?? max(0, (float) $booking->deposit_amount - $totalFine));
+        $returnPhoto = $request->hasFile('return_photo')
+            ? PublicStorageService::store($request->file('return_photo'), 'returns')
+            : null;
 
-        DB::transaction(function () use ($booking, $actual, $validated, $lateDays, $lateFee, $damageFee, $totalFine): void {
+        DB::transaction(function () use ($booking, $actual, $validated, $lateDays, $lateFee, $damageFee, $totalFine, $depositRefunded, $returnPhoto): void {
             CarReturn::updateOrCreate(
                 ['booking_id' => $booking->id],
                 [
@@ -191,11 +245,49 @@ class RentalController extends Controller
                     'fine_proof_image' => null,
                     'fine_paid_at' => null,
                     'return_status' => 'completed',
+                    'return_photo' => $returnPhoto,
+                    'deposit_refunded' => $depositRefunded,
                 ]
             );
 
+            if ($booking->deposit_amount > 0) {
+                $booking->update([
+                    'deposit_status' => $depositRefunded > 0 ? 'refunded' : 'forfeited',
+                ]);
+            }
+
+            if ($booking->driver_id) {
+                Driver::where('id', $booking->driver_id)->update(['status' => 'available']);
+            }
+
             $booking->update(['booking_status' => 'completed']);
         });
+
+        if ($booking->user) {
+            $parts = ["Pengembalian mobil untuk booking #{$booking->id} telah selesai."];
+            if ($totalFine > 0) {
+                $parts[] = 'Denda: Rp ' . number_format($totalFine, 0, ',', '.') . '.';
+            }
+            if ($depositRefunded > 0) {
+                $parts[] = 'Deposit direfund: Rp ' . number_format($depositRefunded, 0, ',', '.') . '.';
+            }
+
+            $booking->user->notify(new \App\Notifications\BookingStatusNotification(
+                'Pengembalian Selesai',
+                implode(' ', $parts),
+                route('customer.rentals.show', $booking),
+                $totalFine > 0 ? 'warning' : 'success'
+            ));
+
+            if ($totalFine > 0) {
+                $booking->user->notify(new \App\Notifications\BookingStatusNotification(
+                    'Denda Diterbitkan',
+                    'Denda sebesar Rp ' . number_format($totalFine, 0, ',', '.') . " untuk booking #{$booking->id} telah diterbitkan. Silakan lakukan pelunasan.",
+                    route('customer.fines.index'),
+                    'warning'
+                ));
+            }
+        }
 
         return back()->with('success', 'Pengembalian selesai dicatat. Total denda: Rp ' . number_format($totalFine, 0, ',', '.'));
     }
@@ -259,6 +351,15 @@ class RentalController extends Controller
             }
         });
 
+        if ($validated['booking_status'] === 'cancelled' && $booking->user) {
+            $booking->user->notify(new \App\Notifications\BookingStatusNotification(
+                'Booking Dibatalkan',
+                "Booking #{$booking->id} dibatalkan oleh admin.",
+                route('customer.rentals.show', $booking),
+                'warning'
+            ));
+        }
+
         return back()->with('success', 'Status booking berhasil diperbarui menjadi ' . ucfirst($validated['booking_status']) . '.');
     }
 
@@ -272,6 +373,15 @@ class RentalController extends Controller
         }
 
         $booking->update(['booking_status' => 'cancelled']);
+
+        if ($booking->user) {
+            $booking->user->notify(new \App\Notifications\BookingStatusNotification(
+                'Booking Dibatalkan',
+                "Booking #{$booking->id} dibatalkan oleh admin.",
+                route('customer.rentals.show', $booking),
+                'warning'
+            ));
+        }
 
         return back()->with('success', 'Booking berhasil dibatalkan.');
     }

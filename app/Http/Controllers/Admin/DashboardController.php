@@ -48,6 +48,23 @@ class DashboardController extends Controller
             ->where('booking_status', 'ongoing')
             ->get();
 
+        $chartLabels = [];
+        $chartRevenue = [];
+        for ($i = 5; $i >= 0; $i--) {
+            $month = now()->subMonths($i);
+            $chartLabels[] = $month->translatedFormat('M Y');
+            $chartRevenue[] = (float) Payment::where('payment_status', 'verified')
+                ->whereYear('created_at', $month->year)
+                ->whereMonth('created_at', $month->month)
+                ->sum('amount');
+        }
+
+        $fleetOccupancy = [
+            'available' => Car::where('status', 'available')->count(),
+            'rented' => Car::where('status', 'rented')->count(),
+            'maintenance' => Car::where('status', 'maintenance')->count(),
+        ];
+
         return view('admin.dashboard', compact(
             'totalCars',
             'availableCars',
@@ -57,7 +74,10 @@ class DashboardController extends Controller
             'bookingsByStatus',
             'pendingPayments',
             'recentBookings',
-            'ongoingRentals'
+            'ongoingRentals',
+            'chartLabels',
+            'chartRevenue',
+            'fleetOccupancy'
         ));
     }
 }

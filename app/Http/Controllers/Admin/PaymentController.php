@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Booking;
 use App\Models\Payment;
+use App\Notifications\BookingStatusNotification;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -20,13 +21,24 @@ class PaymentController extends Controller
         Booking::expireOverdue();
 
         $status = $request->query('status');
+        $search = $request->query('search');
+        $date = $request->query('date');
 
         $payments = Payment::with(['booking.user', 'booking.car'])
             ->when($status, fn ($q) => $q->where('payment_status', $status))
+            ->when($search, function ($q) use ($search) {
+                $q->whereHas('booking', function ($b) use ($search) {
+                    $b->where('borrower_name', 'like', "%{$search}%")
+                        ->orWhereHas('user', fn ($u) => $u->where('name', 'like', "%{$search}%"))
+                        ->orWhereHas('car', fn ($c) => $c->where('brand', 'like', "%{$search}%")->orWhere('model', 'like', "%{$search}%"));
+                });
+            })
+            ->when($date, fn ($q) => $q->whereDate('created_at', $date))
             ->latest()
-            ->paginate(12);
+            ->paginate(12)
+            ->withQueryString();
 
-        return view('admin.payments.index', compact('payments', 'status'));
+        return view('admin.payments.index', compact('payments', 'status', 'search', 'date'));
     }
 
     /**
@@ -51,9 +63,21 @@ class PaymentController extends Controller
             if ($payment->booking && $payment->booking->booking_status === 'pending') {
                 $payment->booking->update([
                     'booking_status' => 'confirmed',
+                    'deposit_status' => $payment->booking->deposit_amount > 0 ? 'held' : 'unpaid',
                 ]);
+            } elseif ($payment->booking && $payment->booking->deposit_amount > 0) {
+                $payment->booking->update(['deposit_status' => 'held']);
             }
         });
+
+        if ($payment->booking?->user) {
+            $payment->booking->user->notify(new BookingStatusNotification(
+                'Pembayaran Diverifikasi',
+                "Pembayaran untuk booking #{$payment->booking->id} telah diverifikasi. Status booking kini Confirmed.",
+                route('customer.rentals.show', $payment->booking),
+                'success'
+            ));
+        }
 
         return back()->with('success', 'Pembayaran diverifikasi dan status booking menjadi Confirmed.');
     }
@@ -77,6 +101,15 @@ class PaymentController extends Controller
                 ]);
             }
         });
+
+        if ($payment->booking?->user) {
+            $payment->booking->user->notify(new BookingStatusNotification(
+                'Pembayaran Ditolak',
+                "Bukti pembayaran untuk booking #{$payment->booking->id} ditolak. Silakan unggah ulang bukti pembayaran yang valid.",
+                route('customer.rentals.show', $payment->booking),
+                'warning'
+            ));
+        }
 
         return back()->with('success', 'Pembayaran ditandai sebagai Ditolak (Rejected). Customer dapat mengunggah ulang bukti.');
     }
