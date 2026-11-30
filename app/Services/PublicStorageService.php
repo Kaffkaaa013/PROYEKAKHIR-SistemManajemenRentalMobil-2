@@ -25,7 +25,7 @@ class PublicStorageService
         $disk = static::disk();
         $path = $file->store($directory, $disk);
 
-        if ($disk === 'public') {
+        if ($disk === 'public' && is_writable(public_path())) {
             $publicStorageDir = public_path('storage');
             if (! is_link($publicStorageDir)) {
                 $targetPath = $publicStorageDir . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $path);
