@@ -78,8 +78,8 @@
         <div class="mt-12 pt-8 border-t border-slate-800/80 flex flex-col sm:flex-row justify-between items-center gap-4 text-xs text-slate-500">
             <p>&copy; {{ date('Y') }} RentCar - Sistem Manajemen Rental Mobil. Hak Cipta Dilindungi. Proyek PBWL Kelompok 2.</p>
             <div class="flex gap-6">
-                <a href="#" class="hover:text-slate-400 transition-colors">Kebijakan Privasi</a>
-                <a href="#" class="hover:text-slate-400 transition-colors">Syarat & Ketentuan</a>
+                <a href="{{ route('privacy') }}" class="hover:text-slate-400 transition-colors">Kebijakan Privasi</a>
+                <a href="{{ route('terms') }}" class="hover:text-slate-400 transition-colors">Syarat & Ketentuan</a>
                 <a href="#" class="hover:text-slate-400 transition-colors">Bantuan</a>
             </div>
         </div>

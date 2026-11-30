@@ -10,7 +10,7 @@
     - Tidak menyertakan proses booking/pembayaran (hanya tampilan homepage & katalog)
 --}}
 
-@extends('layouts.app')
+@extends(auth()->check() ? 'layouts.dashboard' : 'layouts.app')
 
 @section('title', 'RentCar - Rental Mobil Mudah & Nyaman')
 
@@ -107,6 +107,8 @@
             </div>
         </div>
     </div>
+
+
 </section>
 
 {{-- =========================================================================
@@ -152,7 +154,7 @@
     {{-- Grid Kartu Mobil --}}
     {{-- Data mobil diambil dari database (Tabel cars & car_categories) --}}
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6" id="carCardsGrid">
-        @forelse ($cars as $car)
+        @forelse ($cars->take(8) as $car)
             <div
                 class="car-card-item"
                 data-name="{{ strtolower($car->name) }}"
@@ -186,6 +188,14 @@
         >
             Reset Pencarian
         </button>
+    </div>
+
+    <div class="mt-10 text-center">
+        <a href="{{ route('cars.index') }}" class="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-6 py-3 text-sm font-bold text-white shadow-sm hover:bg-blue-700 transition-colors">
+            <i data-lucide="layout-grid" class="w-4 h-4"></i>
+            Lihat Katalog Lengkap
+        </a>
+        <p class="mt-2 text-xs text-slate-400">Cari, filter tanggal, dan bandingkan seluruh armada kami.</p>
     </div>
 </section>
 
@@ -250,6 +260,8 @@
             </p>
         </div>
     </div>
+
+
 </section>
 
 {{-- =========================================================================
@@ -312,6 +324,8 @@
             </div>
         </div>
     </div>
+
+
 </section>
 
 {{-- =========================================================================
@@ -353,9 +367,9 @@
             </div>
         </div>
     </div>
+
+
 </section>
-
-
 
 @endsection
 

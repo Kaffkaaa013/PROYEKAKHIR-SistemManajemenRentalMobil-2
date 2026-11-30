@@ -63,10 +63,7 @@ class Car extends Model
                 if (! $img) {
                     return asset('storage/cars/avanza.jpg');
                 }
-                if (str_starts_with($img, 'http://') || str_starts_with($img, 'https://')) {
-                    return $img;
-                }
-                return asset('storage/' . ltrim($img, '/'));
+                return \App\Services\PublicStorageService::url($img);
             }
         );
     }

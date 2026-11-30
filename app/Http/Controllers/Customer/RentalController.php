@@ -86,11 +86,12 @@ class RentalController extends Controller
             'pickup_type' => ['nullable', 'in:office,delivery'],
             'pickup_location' => ['nullable', 'string', 'max:150'],
             'delivery_address' => ['nullable', 'required_if:pickup_type,delivery', 'string', 'max:500'],
-            'ktp_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
-            'sim_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'ktp_image' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'sim_image' => ['nullable', 'required_if:service_type,self_drive', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'payment_method' => ['required', 'in:Transfer Bank,E-Wallet,Tunai'],
             'proof_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'notes' => ['nullable', 'string', 'max:500'],
+            'terms_accepted' => ['accepted'],
         ], [
             'car_id.required' => 'Silakan pilih mobil terlebih dahulu.',
             'borrower_name.required' => 'Nama peminjam wajib diisi.',
@@ -102,6 +103,11 @@ class RentalController extends Controller
             'payment_method.required' => 'Metode pembayaran wajib dipilih.',
             'proof_image.image' => 'Bukti pembayaran harus berupa gambar.',
             'proof_image.max' => 'Ukuran bukti pembayaran maksimal 2MB.',
+            'ktp_image.required' => 'Foto KTP wajib diunggah.',
+            'ktp_image.image' => 'Foto KTP harus berupa gambar.',
+            'sim_image.required_if' => 'Foto SIM A wajib diunggah untuk layanan Lepas Kunci.',
+            'sim_image.image' => 'Foto SIM harus berupa gambar.',
+            'terms_accepted.accepted' => 'Anda harus menyetujui Kebijakan Privasi dan Syarat & Ketentuan untuk melanjutkan.',
         ]);
 
         Booking::expireOverdue();
@@ -164,6 +170,7 @@ class RentalController extends Controller
                 'booking_status' => 'pending',
                 'payment_deadline' => now()->addMinutes((int) Setting::get('payment_deadline_minutes')),
                 'notes' => $validated['notes'] ?? null,
+                'terms_accepted_at' => now(),
             ]);
 
             Payment::create([

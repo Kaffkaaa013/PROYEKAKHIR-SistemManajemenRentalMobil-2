@@ -34,16 +34,16 @@ class UserSeeder extends Seeder
 
             // Customer Accounts
             [
-                'name' => 'Kafka Mumtazul Hizam',
-                'email' => 'kafka@gmail.com',
+                'name' => 'Fio',
+                'email' => 'fio@gmail.com',
                 'password' => Hash::make('password123'),
                 'phone' => '089876543210',
                 'address' => 'Jl. Kebon Jeruk No. 10, Jakarta Barat',
                 'role' => 'customer',
             ],
             [
-                'name' => 'Ahmad Rizky',
-                'email' => 'ahmad.rizky@gmail.com',
+                'name' => 'Rizki',
+                'email' => 'rizki@gmail.com',
                 'password' => Hash::make('password123'),
                 'phone' => '081345678901',
                 'address' => 'Jl. Melati No. 8, Jakarta Selatan',

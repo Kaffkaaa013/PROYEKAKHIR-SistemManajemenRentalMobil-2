@@ -26,12 +26,13 @@ class PaymentSeeder extends Seeder
 
             $method = $this->getMethod($booking->id);
             $proofPath = 'payments/bukti_transfer_' . $booking->id . '.jpg';
+            $totalAmount = (float) $booking->total_price + (float) ($booking->deposit_amount ?? 0);
 
             $this->ensureDummyReceipt(
                 $proofPath,
                 'BOOKING #' . $booking->id,
                 $method,
-                'Rp ' . number_format((float) $booking->total_price, 0, ',', '.'),
+                'Rp ' . number_format($totalAmount, 0, ',', '.'),
                 strtoupper($paymentStatus)
             );
 
@@ -39,7 +40,7 @@ class PaymentSeeder extends Seeder
                 ['booking_id' => $booking->id],
                 [
                     'payment_method' => $method,
-                    'amount' => $booking->total_price,
+                    'amount' => $totalAmount,
                     'proof_image' => $proofPath,
                     'payment_status' => $paymentStatus,
                     'paid_at' => $booking->created_at ?? now(),

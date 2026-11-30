@@ -10,11 +10,27 @@ use Illuminate\View\View;
 
 class DriverController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
-        $drivers = Driver::withCount('activeBookings')->latest()->paginate(12);
+        $status = $request->query('status', 'all');
+        $search = trim((string) $request->query('search', ''));
 
-        return view('admin.drivers.index', compact('drivers'));
+        $drivers = Driver::withCount('activeBookings')
+            ->when(in_array($status, ['available', 'on_duty', 'inactive'], true), function ($query) use ($status) {
+                $query->where('status', $status);
+            })
+            ->when($search !== '', function ($query) use ($search) {
+                $query->where(function ($q) use ($search) {
+                    $q->where('name', 'like', "%{$search}%")
+                        ->orWhere('phone', 'like', "%{$search}%")
+                        ->orWhere('license_number', 'like', "%{$search}%");
+                });
+            })
+            ->latest()
+            ->paginate(12)
+            ->withQueryString();
+
+        return view('admin.drivers.index', compact('drivers', 'status', 'search'));
     }
 
     public function store(Request $request): RedirectResponse
@@ -25,6 +41,8 @@ class DriverController extends Controller
             'license_number' => ['required', 'string', 'max:50', 'unique:drivers,license_number'],
             'status' => ['required', 'in:available,on_duty,inactive'],
             'notes' => ['nullable', 'string', 'max:500'],
+            'joined_at' => ['nullable', 'date'],
+            'emergency_contact' => ['nullable', 'string', 'max:30'],
         ]);
 
         Driver::create($validated);
@@ -40,6 +58,8 @@ class DriverController extends Controller
             'license_number' => ['required', 'string', 'max:50', 'unique:drivers,license_number,' . $driver->id],
             'status' => ['required', 'in:available,on_duty,inactive'],
             'notes' => ['nullable', 'string', 'max:500'],
+            'joined_at' => ['nullable', 'date'],
+            'emergency_contact' => ['nullable', 'string', 'max:30'],
         ]);
 
         $driver->update($validated);
@@ -49,12 +69,32 @@ class DriverController extends Controller
 
     public function destroy(Driver $driver): RedirectResponse
     {
-        if ($driver->activeBookings()->exists()) {
-            return back()->with('error', 'Driver sedang bertugas pada booking aktif dan tidak dapat dihapus.');
+        if ($driver->bookings()->exists()) {
+            return back()->with('error', 'Driver memiliki riwayat booking dan tidak dapat dihapus. Gunakan status Inactive untuk driver yang berhenti.');
         }
 
         $driver->delete();
 
         return back()->with('success', 'Data driver berhasil dihapus.');
+    }
+
+    /**
+     * Toggle driver status between available and inactive.
+     */
+    public function toggleStatus(Driver $driver): RedirectResponse
+    {
+        if ($driver->status === 'on_duty') {
+            return back()->with('error', 'Driver sedang bertugas dan tidak dapat dinonaktifkan.');
+        }
+
+        $newStatus = $driver->status === 'inactive' ? 'available' : 'inactive';
+        $driver->update([
+            'status' => $newStatus,
+            'resigned_at' => $newStatus === 'inactive' ? now() : null,
+        ]);
+
+        $label = $newStatus === 'inactive' ? 'dinonaktifkan' : 'diaktifkan kembali';
+
+        return back()->with('success', "Status driver {$driver->name} berhasil {$label}.");
     }
 }

@@ -14,10 +14,10 @@
     $carSeats = $car->seats;
     $carTrans = ucfirst($car->transmission);
     $carPrice = $car->price_per_day;
-    $carImgSrc = asset('storage/' . $car->image);
+    $carImgSrc = \App\Services\PublicStorageService::url($car->image);
     $carStatus = $car->status === 'available' ? 'Tersedia' : ($car->status === 'maintenance' ? 'Perawatan' : 'Tidak Tersedia');
     $galleryUrls = collect([$carImgSrc])
-        ->merge($car->images->map(fn ($img) => asset('storage/' . $img->image_path)))
+        ->merge($car->images->map(fn ($img) => \App\Services\PublicStorageService::url($img->image_path)))
         ->unique()
         ->values();
 @endphp

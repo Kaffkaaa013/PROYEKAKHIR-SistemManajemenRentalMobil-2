@@ -16,6 +16,20 @@ return [
     'default' => env('FILESYSTEM_DISK', 'local'),
 
     /*
+    | Disk yang dipakai PublicStorageService untuk file upload pengguna
+    | (bukti bayar, KTP/SIM, foto serah terima). 'public' untuk lokal,
+    | 's3' untuk produksi serverless (mis. Supabase Storage).
+    */
+    'upload_disk' => env('UPLOAD_DISK', 'public'),
+
+    /*
+    | Base URL publik untuk file di upload_disk non-lokal, mis.
+    | https://<project>.supabase.co/storage/v1/object/public/<bucket>
+    | Kosongkan untuk memakai asset('storage/...') seperti biasa.
+    */
+    'uploads_public_base_url' => env('UPLOADS_PUBLIC_BASE_URL'),
+
+    /*
     |--------------------------------------------------------------------------
     | Filesystem Disks
     |--------------------------------------------------------------------------

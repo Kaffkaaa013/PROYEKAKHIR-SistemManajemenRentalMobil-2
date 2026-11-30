@@ -126,11 +126,11 @@
 
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
-                            <label for="ktp_image" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Foto KTP (Opsional, maks 2MB)</label>
-                            <input type="file" name="ktp_image" id="ktp_image" accept="image/*" class="w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-slate-100 file:font-semibold hover:file:bg-slate-200">
+                            <label for="ktp_image" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Foto KTP <span class="text-rose-500">*</span> <span class="text-slate-400 font-normal normal-case">(wajib, maks 2MB)</span></label>
+                            <input type="file" name="ktp_image" id="ktp_image" accept="image/*" required class="w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-slate-100 file:font-semibold hover:file:bg-slate-200">
                         </div>
-                        <div>
-                            <label for="sim_image" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Foto SIM A (Opsional, maks 2MB)</label>
+                        <div id="sim-upload-box">
+                            <label for="sim_image" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Foto SIM A <span class="text-rose-500">*</span> <span class="text-slate-400 font-normal normal-case">(wajib untuk Lepas Kunci, maks 2MB)</span></label>
                             <input type="file" name="sim_image" id="sim_image" accept="image/*" class="w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-slate-100 file:font-semibold hover:file:bg-slate-200">
                         </div>
                     </div>
@@ -156,6 +156,20 @@
                     <label for="notes" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Catatan Tambahan</label>
                     <textarea name="notes" id="notes" rows="2" maxlength="500" placeholder="Contoh: Titik penjemputan atau permintaan khusus."
                         class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 resize-none">{{ old('notes') }}</textarea>
+                </div>
+
+                <div>
+                    <label class="flex items-start gap-2.5 cursor-pointer">
+                        <input type="checkbox" name="terms_accepted" value="1" required
+                            class="mt-0.5 w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500">
+                        <span class="text-xs text-slate-600 leading-relaxed">
+                            Saya menyetujui <a href="{{ route('privacy') }}" target="_blank" class="text-blue-600 font-semibold hover:underline">Kebijakan Privasi</a> dan
+                            <a href="{{ route('terms') }}" target="_blank" class="text-blue-600 font-semibold hover:underline">Syarat &amp; Ketentuan</a> yang berlaku.
+                        </span>
+                    </label>
+                    @error('terms_accepted')
+                        <p class="mt-1 text-xs text-rose-600">{{ $message }}</p>
+                    @enderror
                 </div>
 
                 <div class="pt-2 flex items-center justify-end gap-3">
@@ -226,6 +240,19 @@
         const startVal = document.getElementById('start_date').value;
         const endVal = document.getElementById('end_date').value;
         const withDriver = document.querySelector('input[name="service_type"]:checked')?.value === 'with_driver';
+
+        // Upload SIM hanya wajib & ditampilkan untuk Lepas Kunci
+        const simBox = document.getElementById('sim-upload-box');
+        const simInput = document.getElementById('sim_image');
+        if (simBox && simInput) {
+            const isSelfDrive = !withDriver;
+            simBox.classList.toggle('hidden', !isSelfDrive);
+            simInput.required = isSelfDrive;
+            simInput.disabled = !isSelfDrive;
+            if (!isSelfDrive) {
+                simInput.value = '';
+            }
+        }
 
         // Durasi per 24 jam dibulatkan ke atas, minimal 1 hari (sama dengan aturan di server)
         let days = 0;

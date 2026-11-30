@@ -48,6 +48,7 @@ class Booking extends Model
         'booking_status',
         'payment_deadline',
         'notes',
+        'terms_accepted_at',
     ];
 
     /**
@@ -67,6 +68,7 @@ class Booking extends Model
             'total_price' => 'decimal:2',
             'deposit_amount' => 'decimal:2',
             'payment_deadline' => 'datetime',
+            'terms_accepted_at' => 'datetime',
         ];
     }
 

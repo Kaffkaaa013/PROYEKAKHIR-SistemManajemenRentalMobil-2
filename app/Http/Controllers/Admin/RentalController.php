@@ -156,16 +156,34 @@ class RentalController extends Controller
         }
 
         $validated = $request->validate([
-            'driver_id' => ['nullable', 'exists:drivers,id'],
+            'driver_id' => [$booking->with_driver ? 'required' : 'nullable', 'exists:drivers,id'],
             'handover_photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ]);
+
+        $driverId = $booking->with_driver ? (int) $validated['driver_id'] : null;
+
+        if ($driverId) {
+            $driver = Driver::find($driverId);
+
+            if ($driver && $driver->status === 'inactive') {
+                return back()->with('error', "Driver {$driver->name} berstatus inactive dan tidak dapat ditugaskan.");
+            }
+
+            $hasConflict = Booking::where('driver_id', $driverId)
+                ->where('id', '!=', $booking->id)
+                ->where('booking_status', 'ongoing')
+                ->exists();
+
+            if ($driver && ($driver->status === 'on_duty' || $hasConflict) && $hasConflict) {
+                return back()->with('error', "Driver {$driver->name} sedang bertugas pada booking lain yang aktif.");
+            }
+        }
 
         $handoverPhoto = $request->hasFile('handover_photo')
             ? PublicStorageService::store($request->file('handover_photo'), 'handovers')
             : $booking->handover_photo;
 
-        DB::transaction(function () use ($booking, $validated, $handoverPhoto): void {
-            $driverId = $booking->with_driver ? ($validated['driver_id'] ?? $booking->driver_id) : null;
+        DB::transaction(function () use ($booking, $driverId, $handoverPhoto): void {
 
             $booking->update([
                 'booking_status' => 'ongoing',
@@ -329,7 +347,12 @@ class RentalController extends Controller
         ]);
 
         DB::transaction(function () use ($booking, $validated): void {
+            $wasOngoing = $booking->booking_status === 'ongoing';
             $booking->update(['booking_status' => $validated['booking_status']]);
+
+            if ($validated['booking_status'] === 'cancelled' && $wasOngoing && $booking->driver_id) {
+                Driver::where('id', $booking->driver_id)->update(['status' => 'available']);
+            }
 
             if ($validated['booking_status'] === 'confirmed' && $booking->payment && $booking->payment->payment_status === 'pending') {
                 $booking->payment->update([
@@ -372,7 +395,12 @@ class RentalController extends Controller
             return back()->with('error', 'Booking yang sedang berjalan atau selesai tidak dapat dibatalkan.');
         }
 
+        $wasOngoing = $booking->booking_status === 'ongoing';
         $booking->update(['booking_status' => 'cancelled']);
+
+        if ($wasOngoing && $booking->driver_id) {
+            Driver::where('id', $booking->driver_id)->update(['status' => 'available']);
+        }
 
         if ($booking->user) {
             $booking->user->notify(new \App\Notifications\BookingStatusNotification(

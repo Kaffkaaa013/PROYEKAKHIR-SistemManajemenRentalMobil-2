@@ -110,6 +110,8 @@ class RoleAndFeatureTest extends TestCase
             'start_date' => now()->addDay()->format('Y-m-d\TH:i'),
             'end_date' => now()->addDays(3)->format('Y-m-d\TH:i'),
             'payment_method' => 'Transfer Bank',
+            'terms_accepted' => '1',
+            'ktp_image' => UploadedFile::fake()->image('ktp.jpg'),
             'total_price' => 1, // manipulasi klien harus diabaikan
         ])->assertSessionHasNoErrors();
 

@@ -105,7 +105,7 @@
                 @if ($car->images->isNotEmpty())
                     <div class="mt-2 flex flex-wrap gap-2">
                         @foreach ($car->images as $img)
-                            <img src="{{ asset('storage/' . $img->image_path) }}" alt="Galeri" class="h-14 w-20 rounded-lg border border-slate-200 object-cover">
+                            <img src="{{ \App\Services\PublicStorageService::url($img->image_path) }}" alt="Galeri" class="h-14 w-20 rounded-lg border border-slate-200 object-cover">
                         @endforeach
                     </div>
                 @endif

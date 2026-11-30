@@ -67,7 +67,7 @@
                 </tr>
                 @if($booking->with_driver)
                 <tr>
-                    <td class="py-3">Jasa Sopir {{ $booking->driver ? '(' . $booking->driver->name . ')' : '' }}</td>
+                    <td class="py-3">Jasa Sopir {{ $booking->driver ? '(' . $booking->driver->name . ' - ' . $booking->driver->license_number . ')' : '' }}</td>
                     <td class="py-3 text-right">{{ $booking->total_days }} hari</td>
                     <td class="py-3 text-right">Rp {{ number_format($booking->driver_fee, 0, ',', '.') }}</td>
                 </tr>

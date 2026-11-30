@@ -15,6 +15,7 @@ class DriverSeeder extends Seeder
                 'phone' => '081234567801',
                 'license_number' => 'SIM-A-8821001',
                 'status' => 'available',
+                'joined_at' => now()->subMonths(12)->format('Y-m-d'),
                 'notes' => 'Berpengalaman rute dalam kota & bandara.',
             ],
             [
@@ -22,6 +23,7 @@ class DriverSeeder extends Seeder
                 'phone' => '081234567802',
                 'license_number' => 'SIM-A-8821002',
                 'status' => 'available',
+                'joined_at' => now()->subMonths(8)->format('Y-m-d'),
                 'notes' => 'Menguasai rute luar kota & tol.',
             ],
             [
@@ -29,6 +31,7 @@ class DriverSeeder extends Seeder
                 'phone' => '081234567803',
                 'license_number' => 'SIM-B1-8821003',
                 'status' => 'available',
+                'joined_at' => now()->subMonths(5)->format('Y-m-d'),
                 'notes' => 'Spesialis MPV & SUV keluarga.',
             ],
         ];

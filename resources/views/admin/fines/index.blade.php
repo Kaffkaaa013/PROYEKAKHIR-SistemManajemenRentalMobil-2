@@ -42,7 +42,7 @@
                         <td class="px-4 py-3 text-right font-bold text-rose-600">Rp {{ number_format($fine->total_fine, 0, ',', '.') }}</td>
                         <td class="px-4 py-3">
                             @if ($fine->fine_proof_image)
-                                <a href="{{ asset('storage/' . $fine->fine_proof_image) }}" target="_blank" class="text-blue-600 hover:underline">Lihat</a>
+                                <a href="{{ \App\Services\PublicStorageService::url($fine->fine_proof_image) }}" target="_blank" class="text-blue-600 hover:underline">Lihat</a>
                                 <span class="text-slate-400">({{ $fine->fine_payment_method }})</span>
                             @else
                                 <span class="text-slate-400">-</span>

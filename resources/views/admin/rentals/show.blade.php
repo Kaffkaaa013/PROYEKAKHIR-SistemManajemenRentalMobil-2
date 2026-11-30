@@ -14,8 +14,18 @@
 
         <div class="flex flex-wrap items-center gap-2">
             @if ($booking->booking_status === 'confirmed')
-                <form action="{{ route('admin.rentals.handover', $booking) }}" method="POST">
+                <form action="{{ route('admin.rentals.handover', $booking) }}" method="POST" class="flex flex-wrap items-center gap-2">
                     @csrf
+                    @if ($booking->with_driver)
+                        <select name="driver_id" required title="Wajib pilih sopir untuk booking dengan sopir" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700">
+                            <option value="">-- Pilih Sopir (Wajib) --</option>
+                            @foreach (\App\Models\Driver::where('status', '!=', 'inactive')->orderBy('name')->get() as $drv)
+                                <option value="{{ $drv->id }}" @selected($booking->driver_id === $drv->id)>
+                                    {{ $drv->name }} ({{ $drv->status }})
+                                </option>
+                            @endforeach
+                        </select>
+                    @endif
                     <button type="submit" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shadow-sm cursor-pointer">
                         Serahkan Mobil (Mulai Sewa)
                     </button>
@@ -236,8 +246,8 @@
                     </div>
 
                     @if ($booking->payment->proof_image)
-                        <a href="{{ asset('storage/' . $booking->payment->proof_image) }}" target="_blank" class="block mb-4">
-                            <img src="{{ asset('storage/' . $booking->payment->proof_image) }}" alt="Bukti Bayar" class="w-full h-44 object-cover rounded-xl border border-slate-200">
+                        <a href="{{ \App\Services\PublicStorageService::url($booking->payment->proof_image) }}" target="_blank" class="block mb-4">
+                            <img src="{{ \App\Services\PublicStorageService::url($booking->payment->proof_image) }}" alt="Bukti Bayar" class="w-full h-44 object-cover rounded-xl border border-slate-200">
                         </a>
                     @else
                         <div class="p-4 rounded-xl bg-slate-50 text-center text-xs text-slate-400 mb-4">Belum ada foto bukti transfer.</div>

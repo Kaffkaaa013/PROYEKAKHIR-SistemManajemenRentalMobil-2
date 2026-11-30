@@ -19,6 +19,7 @@ use App\Http\Controllers\Customer\ReviewController as CustomerReviewController;
 use App\Http\Controllers\HomepageController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\Staff\DashboardController as StaffDashboardController;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
@@ -26,6 +27,10 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', [HomepageController::class, 'index'])->name('homepage');
 Route::get('/cars', [CarCatalogController::class, 'index'])->name('cars.index');
 Route::get('/cars/{car}', [CarCatalogController::class, 'show'])->name('cars.show');
+
+// Halaman legal statis (publik)
+Route::view('/kebijakan-privasi', 'privacy-policy')->name('privacy');
+Route::view('/syarat-ketentuan', 'terms-conditions')->name('terms');
 
 // Rute Autentikasi untuk Tamu (Guest)
 Route::middleware('guest')->group(function () {
@@ -86,6 +91,7 @@ Route::middleware(['auth', 'role:admin,staff'])->prefix('admin')->name('admin.')
     Route::resource('cars', AdminCarController::class)->except(['show']);
     Route::resource('categories', AdminCategoryController::class)->only(['index', 'store', 'update', 'destroy']);
     Route::resource('drivers', \App\Http\Controllers\Admin\DriverController::class)->only(['index', 'store', 'update', 'destroy']);
+    Route::patch('/drivers/{driver}/toggle-status', [\App\Http\Controllers\Admin\DriverController::class, 'toggleStatus'])->name('drivers.toggle-status');
 
     // Kelola Booking, Serah Terima, dan Pengembalian
     Route::get('/rentals', [AdminRentalController::class, 'index'])->name('rentals.index');
@@ -160,3 +166,14 @@ Route::middleware('guest')->group(function () {
     Route::get('/reset-password/{token}', [AuthController::class, 'showResetPasswordForm'])->name('password.reset');
     Route::post('/reset-password', [AuthController::class, 'resetPassword'])->name('password.update');
 });
+
+// Endpoint untuk cron eksternal (mis. Vercel Cron) — scheduler Laravel tidak berjalan di serverless.
+// Panggil: GET /cron/bookings-expire?key={CRON_SECRET}
+Route::get('/cron/bookings-expire', function () {
+    $secret = env('CRON_SECRET');
+    abort_unless($secret && hash_equals($secret, (string) request('key')), 403);
+
+    Artisan::call('bookings:expire');
+
+    return response()->json(['ok' => true]);
+})->name('cron.bookings-expire');

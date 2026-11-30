@@ -1,4 +1,4 @@
-@extends('layouts.app')
+@extends(auth()->check() ? 'layouts.dashboard' : 'layouts.app')
 
 @section('title', $car->brand . ' ' . $car->name)
 
@@ -17,8 +17,8 @@
                             <img src="{{ $car->image_url }}" alt="Foto utama" class="h-14 w-full object-cover rounded-lg">
                         </button>
                         @foreach ($car->images as $img)
-                            <button type="button" data-photo-url="{{ asset('storage/' . $img->image_path) }}" onclick="switchCarPhoto(this)" class="rounded-xl border border-slate-200 bg-white p-1.5 overflow-hidden hover:border-blue-400">
-                                <img src="{{ asset('storage/' . $img->image_path) }}" alt="Galeri {{ $car->name }}" class="h-14 w-full object-cover rounded-lg">
+                            <button type="button" data-photo-url="{{ \App\Services\PublicStorageService::url($img->image_path) }}" onclick="switchCarPhoto(this)" class="rounded-xl border border-slate-200 bg-white p-1.5 overflow-hidden hover:border-blue-400">
+                                <img src="{{ \App\Services\PublicStorageService::url($img->image_path) }}" alt="Galeri {{ $car->name }}" class="h-14 w-full object-cover rounded-lg">
                             </button>
                         @endforeach
                     </div>

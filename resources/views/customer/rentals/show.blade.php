@@ -67,6 +67,9 @@
                         <span class="font-bold text-slate-800">
                             {{ $booking->with_driver ? 'Dengan Sopir (+Rp ' . number_format($booking->driver_fee, 0, ',', '.') . ')' : 'Lepas Kunci' }}
                         </span>
+                        @if ($booking->with_driver && $booking->driver)
+                            <span class="block text-slate-600 mt-0.5">Sopir: <strong>{{ $booking->driver->name }}</strong> ({{ $booking->driver->phone }})</span>
+                        @endif
                     </div>
                 </div>
 
@@ -246,8 +249,8 @@
                 @if ($booking->payment->proof_image)
                     <div class="mb-5">
                         <span class="block text-xs font-bold text-slate-500 mb-2">Bukti Terunggah:</span>
-                        <a href="{{ asset('storage/' . $booking->payment->proof_image) }}" target="_blank">
-                            <img src="{{ asset('storage/' . $booking->payment->proof_image) }}" alt="Bukti Pembayaran" class="w-full h-44 object-cover rounded-xl border border-slate-200">
+                        <a href="{{ \App\Services\PublicStorageService::url($booking->payment->proof_image) }}" target="_blank">
+                            <img src="{{ \App\Services\PublicStorageService::url($booking->payment->proof_image) }}" alt="Bukti Pembayaran" class="w-full h-44 object-cover rounded-xl border border-slate-200">
                         </a>
                     </div>
                 @endif

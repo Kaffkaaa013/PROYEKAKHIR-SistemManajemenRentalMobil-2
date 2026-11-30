@@ -190,26 +190,26 @@
 
                     <button
                         type="button"
-                        onclick="fillCredentials('kafka@gmail.com', 'password123')"
+                        onclick="fillCredentials('fio@gmail.com', 'password123')"
                         class="p-2.5 bg-slate-50 hover:bg-blue-50 border border-slate-200 hover:border-blue-300 rounded-xl text-left transition-all group cursor-pointer"
                     >
                         <div class="flex items-center gap-1.5 text-xs font-bold text-slate-700 group-hover:text-blue-600">
                             <i data-lucide="user" class="w-3.5 h-3.5 text-blue-600"></i>
-                            <span>Akun Customer 1</span>
+                            <span>Customer: Fio</span>
                         </div>
-                        <span class="text-[10px] text-slate-400 block mt-0.5">kafka@gmail.com</span>
+                        <span class="text-[10px] text-slate-400 block mt-0.5">fio@gmail.com</span>
                     </button>
 
                     <button
                         type="button"
-                        onclick="fillCredentials('ahmad.rizky@gmail.com', 'password123')"
+                        onclick="fillCredentials('rizki@gmail.com', 'password123')"
                         class="p-2.5 bg-slate-50 hover:bg-blue-50 border border-slate-200 hover:border-blue-300 rounded-xl text-left transition-all group cursor-pointer"
                     >
                         <div class="flex items-center gap-1.5 text-xs font-bold text-slate-700 group-hover:text-blue-600">
                             <i data-lucide="user" class="w-3.5 h-3.5 text-blue-600"></i>
-                            <span>Akun Customer 2</span>
+                            <span>Customer: Rizki</span>
                         </div>
-                        <span class="text-[10px] text-slate-400 block mt-0.5">ahmad.rizky@gmail.com</span>
+                        <span class="text-[10px] text-slate-400 block mt-0.5">rizki@gmail.com</span>
                     </button>
                 </div>
             </div>

@@ -16,7 +16,18 @@ class Driver extends Model
         'license_number',
         'status',
         'notes',
+        'joined_at',
+        'resigned_at',
+        'emergency_contact',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'joined_at' => 'date',
+            'resigned_at' => 'datetime',
+        ];
+    }
 
     public function bookings(): HasMany
     {

@@ -53,6 +53,6 @@ class Setting extends Model
     {
         $path = static::get('qris_image');
 
-        return $path ? asset('storage/' . ltrim($path, '/')) : asset('images/qris.png');
+        return $path ? \App\Services\PublicStorageService::url($path) : asset('images/qris.png');
     }
 }

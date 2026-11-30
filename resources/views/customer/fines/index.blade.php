@@ -82,8 +82,8 @@
             @elseif ($ret->fine_status === 'waiting')
                 <div class="mt-5 pt-5 border-t border-slate-100 flex items-center gap-4">
                     @if ($ret->fine_proof_image)
-                        <a href="{{ asset('storage/' . $ret->fine_proof_image) }}" target="_blank">
-                            <img src="{{ asset('storage/' . $ret->fine_proof_image) }}" alt="Bukti" class="w-24 h-24 object-cover rounded-xl border border-slate-200">
+                        <a href="{{ \App\Services\PublicStorageService::url($ret->fine_proof_image) }}" target="_blank">
+                            <img src="{{ \App\Services\PublicStorageService::url($ret->fine_proof_image) }}" alt="Bukti" class="w-24 h-24 object-cover rounded-xl border border-slate-200">
                         </a>
                     @endif
                     <p class="text-xs text-amber-700">Bukti pelunasan sudah dikirim dan sedang diperiksa petugas.</p>

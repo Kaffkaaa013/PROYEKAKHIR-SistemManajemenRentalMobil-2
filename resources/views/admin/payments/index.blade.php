@@ -46,7 +46,7 @@
                             </td>
                             <td class="px-6 py-4">
                                 @if ($payment->proof_image)
-                                    <a href="{{ asset('storage/' . $payment->proof_image) }}" target="_blank" class="inline-flex items-center gap-1.5 text-xs font-bold text-blue-600 hover:underline">
+                                    <a href="{{ \App\Services\PublicStorageService::url($payment->proof_image) }}" target="_blank" class="inline-flex items-center gap-1.5 text-xs font-bold text-blue-600 hover:underline">
                                         <i data-lucide="image" class="w-4 h-4"></i> Lihat Bukti
                                     </a>
                                 @else
