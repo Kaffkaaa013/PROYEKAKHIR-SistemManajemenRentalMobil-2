@@ -9,16 +9,38 @@ ini_set('display_errors', '1');
 error_reporting(E_ALL);
 
 // Serverless (Vercel) hanya mengizinkan penulisan ke /tmp.
-// Pastikan direktori writable ada sebelum framework membutuhkannya.
-$writableDirs = ['/tmp/views', '/tmp/cache', '/tmp/sessions', '/tmp/logs'];
+// Arahkan semua path writable Laravel ke /tmp:
+// - bootstrap/cache (packages.php, services.php, config cache)
+// - storage (logs, sessions, views, cache)
+$cacheFiles = [
+    'APP_CONFIG_CACHE' => '/tmp/config.php',
+    'APP_EVENTS_CACHE' => '/tmp/events.php',
+    'APP_PACKAGES_CACHE' => '/tmp/packages.php',
+    'APP_ROUTES_CACHE' => '/tmp/routes.php',
+    'APP_SERVICES_CACHE' => '/tmp/services.php',
+];
+foreach ($cacheFiles as $key => $path) {
+    putenv("{$key}={$path}");
+    $_ENV[$key] = $path;
+    $_SERVER[$key] = $path;
+}
+
+$storagePath = '/tmp/storage';
+$writableDirs = [
+    $storagePath.'/logs',
+    $storagePath.'/framework/cache/data',
+    $storagePath.'/framework/sessions',
+    $storagePath.'/framework/views',
+    $storagePath.'/app/public',
+];
 foreach ($writableDirs as $dir) {
     if (! is_dir($dir)) {
         @mkdir($dir, 0777, true);
     }
 }
 
-// Arahkan compiled Blade views ke /tmp (storage/ bersifat read-only di serverless).
-$compiledPath = '/tmp/views';
+// Arahkan compiled Blade views ke /tmp.
+$compiledPath = $storagePath.'/framework/views';
 putenv("VIEW_COMPILED_PATH={$compiledPath}");
 $_ENV['VIEW_COMPILED_PATH'] = $compiledPath;
 $_SERVER['VIEW_COMPILED_PATH'] = $compiledPath;
@@ -36,6 +58,9 @@ try {
     // Bootstrap Laravel and handle the request...
     /** @var Application $app */
     $app = require_once __DIR__.'/../bootstrap/app.php';
+
+    // Pindahkan storage_path ke /tmp (storage/ asli read-only di serverless).
+    $app->useStoragePath($storagePath);
 
     $app->handleRequest(Request::capture());
 } catch (Throwable $e) {
