@@ -7,7 +7,8 @@ dipetakan; class opacity-varian (mis. bg-white/5) tidak terpengaruh.
 --}}
 
 /* ---------- Backgrounds: netral ---------- */
-.bg-white { background-color: #101623 !important; }
+/* bg-white dikecualikan untuk elemen bernada text-ink-950 (tombol primer putih) */
+.bg-white:not(.text-ink-950) { background-color: #101623 !important; }
 .bg-slate-50 { background-color: #151C2E !important; }
 .bg-slate-100 { background-color: #1E2740 !important; }
 .bg-slate-200 { background-color: #2A3554 !important; }
@@ -111,6 +112,8 @@ select {
 /* ---------- Hover states umum ---------- */
 .hover\:bg-slate-50:hover { background-color: rgba(255, 255, 255, 0.04) !important; }
 .hover\:bg-slate-100:hover { background-color: rgba(255, 255, 255, 0.08) !important; }
+.hover\:bg-gray-50:hover, .hover\:bg-gray-100:hover { background-color: rgba(255, 255, 255, 0.05) !important; }
+.hover\:text-gray-500:hover, .hover\:text-gray-700:hover { color: #E2E8F0 !important; }
 .hover\:bg-blue-50:hover, .hover\:bg-blue-100:hover { background-color: rgb(14 165 233 / 0.15) !important; }
 .hover\:text-blue-600:hover, .hover\:text-blue-700:hover { color: #7DD3FC !important; }
 .hover\:text-slate-900:hover, .hover\:text-slate-800:hover { color: #FFFFFF !important; }
