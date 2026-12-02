@@ -549,33 +549,33 @@ class RentalController extends Controller
 
         $pricing = Booking::calculatePricing(
             $booking->car,
-            $newStart,
-            $newEnd,
-            (bool) $booking->with_driver,
-            (float) $booking->delivery_fee
+            $newStart->toDateTimeString(),
+            $newEnd->toDateTimeString(),
+            (bool) $booking->with_driver
         );
 
-        $totalChanged = abs((float) $booking->total_price - $pricing['total_price']) > 0.01;
+        $newTotalPrice = (float) $pricing['total'] + (float) $booking->delivery_fee;
+        $totalChanged = abs((float) $booking->total_price - $newTotalPrice) > 0.01;
         if ($booking->payment && $booking->payment->payment_status === 'verified' && $totalChanged) {
             return back()->with('error', 'Pembayaran sudah diverifikasi, tidak dapat reschedule jika total biaya berubah.');
         }
 
-        DB::transaction(function () use ($booking, $newStart, $newEnd, $pricing): void {
+        DB::transaction(function () use ($booking, $newStart, $newEnd, $pricing, $newTotalPrice): void {
             $noteAppend = '[RESCHEDULE ' . now()->format('d/m/Y H:i') . '] Jadwal diubah ke ' . $newStart->format('d M Y H:i') . ' - ' . $newEnd->format('d M Y H:i') . '.';
             $updatedNotes = trim(($booking->notes ? $booking->notes . "\n" : '') . $noteAppend);
 
             $booking->update([
                 'start_date' => $newStart,
                 'end_date' => $newEnd,
-                'total_days' => $pricing['total_days'],
+                'total_days' => $pricing['days'],
                 'driver_fee' => $pricing['driver_fee'],
-                'total_price' => $pricing['total_price'],
+                'total_price' => $newTotalPrice,
                 'notes' => $updatedNotes,
             ]);
 
             if ($booking->payment && $booking->payment->payment_status !== 'verified') {
                 $booking->payment->update([
-                    'amount' => $pricing['total_price'] + (float) $booking->deposit_amount,
+                    'amount' => $newTotalPrice + (float) $booking->deposit_amount,
                 ]);
             }
         });

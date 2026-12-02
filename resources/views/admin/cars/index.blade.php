@@ -51,6 +51,11 @@
                                     {{ $car->status === 'available' ? 'bg-emerald-100 text-emerald-800' : ($car->status === 'maintenance' ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-800') }}">
                                     {{ $car->status }}
                                 </span>
+                                @if ($car->hasExpiredDocuments())
+                                    <span class="mt-1 inline-block text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-rose-100 text-rose-700" title="{{ implode(', ', $car->expiredDocumentsList()) }}">
+                                        Dokumen expired
+                                    </span>
+                                @endif
                             </td>
                             <td class="px-6 py-4 text-right whitespace-nowrap space-x-2">
                                 <a href="{{ route('admin.cars.edit', $car) }}" class="inline-block px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold rounded-lg">

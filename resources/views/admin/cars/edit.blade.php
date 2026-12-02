@@ -117,6 +117,32 @@
                 @endif
             </div>
 
+            <div class="pt-4 border-t border-slate-100">
+                <h3 class="text-xs font-bold text-slate-700 uppercase tracking-wider mb-3">Dokumen &amp; Legalitas</h3>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label for="stnk_number" class="block text-xs font-bold text-slate-700 uppercase mb-1">No. STNK</label>
+                        <input type="text" name="stnk_number" id="stnk_number" value="{{ old('stnk_number', $car->stnk_number) }}" class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm">
+                    </div>
+                    <div>
+                        <label for="stnk_expiry" class="block text-xs font-bold text-slate-700 uppercase mb-1">Masa Berlaku STNK</label>
+                        <input type="date" name="stnk_expiry" id="stnk_expiry" value="{{ old('stnk_expiry', $car->stnk_expiry?->format('Y-m-d')) }}" class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm">
+                    </div>
+                    <div>
+                        <label for="tax_due_date" class="block text-xs font-bold text-slate-700 uppercase mb-1">Jatuh Tempo Pajak</label>
+                        <input type="date" name="tax_due_date" id="tax_due_date" value="{{ old('tax_due_date', $car->tax_due_date?->format('Y-m-d')) }}" class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm">
+                    </div>
+                    <div>
+                        <label for="insurance_expiry" class="block text-xs font-bold text-slate-700 uppercase mb-1">Masa Berlaku Asuransi</label>
+                        <input type="date" name="insurance_expiry" id="insurance_expiry" value="{{ old('insurance_expiry', $car->insurance_expiry?->format('Y-m-d')) }}" class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm">
+                    </div>
+                    <div>
+                        <label for="next_service_date" class="block text-xs font-bold text-slate-700 uppercase mb-1">Jadwal Servis Berikutnya</label>
+                        <input type="date" name="next_service_date" id="next_service_date" value="{{ old('next_service_date', $car->next_service_date?->format('Y-m-d')) }}" class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm">
+                    </div>
+                </div>
+            </div>
+
             <div class="pt-3 flex justify-end gap-3">
                 <a href="{{ route('admin.cars.index') }}" class="px-5 py-2.5 bg-slate-100 text-slate-700 text-xs font-bold rounded-xl">Batal</a>
                 <button type="submit" class="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl cursor-pointer">Perbarui Mobil</button>
