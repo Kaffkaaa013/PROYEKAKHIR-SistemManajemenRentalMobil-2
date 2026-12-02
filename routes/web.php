@@ -126,6 +126,9 @@ Route::middleware(['auth', 'role:admin,staff'])->prefix('admin')->name('admin.')
     Route::get('/fines', [AdminFineController::class, 'index'])->name('fines.index');
     Route::post('/fines/{carReturn}/verify', [AdminFineController::class, 'verify'])->name('fines.verify');
     Route::post('/fines/{carReturn}/reject', [AdminFineController::class, 'reject'])->name('fines.reject');
+
+    // Moderasi Ulasan
+    Route::patch('/reviews/{review}/toggle-visibility', [AdminRentalController::class, 'toggleReviewVisibility'])->name('reviews.toggle-visibility');
 });
 
 // Dashboard Petugas
@@ -149,6 +152,7 @@ Route::middleware(['auth', 'role:customer'])->prefix('customer')->name('customer
     Route::get('/rentals/{booking}/invoice', [CustomerRentalController::class, 'invoice'])->name('rentals.invoice');
     Route::post('/rentals/{booking}/request-return', [CustomerRentalController::class, 'requestReturn'])->name('rentals.request-return');
     Route::post('/rentals/{booking}/request-cancel', [CustomerRentalController::class, 'requestCancel'])->name('rentals.request-cancel');
+    Route::post('/rentals/{booking}/acknowledge-handover', [CustomerRentalController::class, 'acknowledgeHandover'])->name('rentals.acknowledge-handover');
     Route::post('/rentals/{booking}/cancel', [CustomerRentalController::class, 'cancel'])->name('rentals.cancel');
     Route::post('/bookings/{booking}/cancel', [CustomerRentalController::class, 'cancel'])->name('bookings.cancel');
 

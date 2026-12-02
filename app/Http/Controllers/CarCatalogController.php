@@ -18,8 +18,8 @@ class CarCatalogController extends Controller
     {
         $query = Car::with(['category', 'images'])
             ->visibleToCustomers()
-            ->withAvg('reviews', 'rating')
-            ->withCount('reviews');
+            ->withAvg(['reviews' => fn ($q) => $q->where('is_visible', true)], 'rating')
+            ->withCount(['reviews' => fn ($q) => $q->where('is_visible', true)]);
 
         if ($request->filled('search')) {
             $search = $request->string('search')->trim();
@@ -67,9 +67,12 @@ class CarCatalogController extends Controller
         // Mobil Maintenance tidak ditampilkan ke customer/publik.
         abort_if($car->status === 'maintenance', 404);
 
-        $car->load(['category', 'images'])->loadAvg('reviews', 'rating')->loadCount('reviews');
+        $car->load(['category', 'images'])
+            ->loadAvg(['reviews' => fn ($q) => $q->where('is_visible', true)], 'rating')
+            ->loadCount(['reviews' => fn ($q) => $q->where('is_visible', true)]);
 
         $reviews = $car->reviews()
+            ->where('is_visible', true)
             ->with('user:id,name')
             ->latestFirst()
             ->paginate(10);

@@ -3,6 +3,7 @@
 namespace App\Notifications;
 
 use Illuminate\Bus\Queueable;
+use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
 class BookingStatusNotification extends Notification
@@ -22,7 +23,16 @@ class BookingStatusNotification extends Notification
      */
     public function via(object $notifiable): array
     {
-        return ['database'];
+        return ['database', 'mail'];
+    }
+
+    public function toMail(object $notifiable): MailMessage
+    {
+        return (new MailMessage())
+            ->subject($this->title . ' - RentCar')
+            ->greeting('Halo ' . ($notifiable->name ?? 'Pelanggan') . ',')
+            ->line($this->message)
+            ->action('Lihat Detail', $this->url);
     }
 
     /**

@@ -168,7 +168,13 @@ class RentalController extends Controller
 
         $validated = $request->validate([
             'driver_id' => [$booking->with_driver ? 'required' : 'nullable', 'exists:drivers,id'],
-            'handover_photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'handover_photo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'odometer_start' => ['required', 'integer', 'min:0'],
+            'fuel_level_start' => ['required', 'in:full,3/4,1/2,1/4,empty'],
+        ], [
+            'handover_photo.required' => 'Foto serah terima wajib diunggah.',
+            'odometer_start.required' => 'Odometer awal wajib diisi.',
+            'fuel_level_start.required' => 'Level BBM awal wajib dipilih.',
         ]);
 
         $driverId = $booking->with_driver ? (int) $validated['driver_id'] : null;
@@ -194,11 +200,13 @@ class RentalController extends Controller
             ? PublicStorageService::store($request->file('handover_photo'), 'handovers')
             : $booking->handover_photo;
 
-        DB::transaction(function () use ($booking, $driverId, $handoverPhoto): void {
+        DB::transaction(function () use ($booking, $driverId, $handoverPhoto, $validated): void {
             $booking->update([
                 'booking_status' => 'ongoing',
                 'driver_id' => $driverId,
                 'handover_photo' => $handoverPhoto,
+                'odometer_start' => $validated['odometer_start'],
+                'fuel_level_start' => $validated['fuel_level_start'],
             ]);
 
             if ($driverId) {
@@ -243,12 +251,18 @@ class RentalController extends Controller
             'denda_kerusakan' => ['nullable', 'numeric', 'min:0', 'max:1000000000'],
             'catatan_kerusakan' => ['nullable', Rule::requiredIf(fn () => (float) $request->input('denda_kerusakan') > 0), 'string', 'max:1000'],
             'deposit_refunded' => ['nullable', 'numeric', 'min:0', 'max:' . (float) $booking->deposit_amount],
-            'return_photo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'odometer_end' => ['required', 'integer', 'min:' . (int) ($booking->odometer_start ?? 0)],
+            'fuel_level_end' => ['required', 'in:full,3/4,1/2,1/4,empty'],
+            'return_photo' => [Rule::requiredIf(fn () => (float) $request->input('denda_kerusakan') > 0), 'nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ], [
             'actual_return_date.required' => 'Tanggal pengembalian aktual wajib diisi.',
             'actual_return_date.after_or_equal' => 'Tanggal pengembalian tidak boleh lebih awal dari tanggal pengambilan.',
             'condition_description.required' => 'Deskripsi kondisi mobil wajib diisi.',
             'catatan_kerusakan.required' => 'Keterangan kerusakan wajib diisi jika ada denda kerusakan.',
+            'odometer_end.required' => 'Odometer akhir wajib diisi.',
+            'odometer_end.min' => 'Odometer akhir tidak boleh lebih kecil dari odometer awal (' . (int) ($booking->odometer_start ?? 0) . ' km).',
+            'fuel_level_end.required' => 'Level BBM akhir wajib dipilih.',
+            'return_photo.required' => 'Foto bukti pengembalian wajib diunggah jika ada denda kerusakan.',
         ]);
 
         // Denda keterlambatan dihitung ulang di server dari tarif per hari milik mobil; tidak ada nominal dari form.
@@ -258,12 +272,15 @@ class RentalController extends Controller
         $damageFee = (float) ($validated['denda_kerusakan'] ?? 0);
         $damageNote = $damageFee > 0 ? trim((string) ($validated['catatan_kerusakan'] ?? '')) : null;
         $totalFine = $lateFee + $damageFee;
-        $depositRefunded = (float) ($validated['deposit_refunded'] ?? max(0, (float) $booking->deposit_amount - $totalFine));
+        $depositAmount = (float) $booking->deposit_amount;
+        $depositRefunded = (float) ($validated['deposit_refunded'] ?? max(0, $depositAmount - $totalFine));
+        $depositForfeited = min($totalFine, max(0, $depositAmount - $depositRefunded));
+        $fineAmountDue = max(0, $totalFine - $depositForfeited);
         $returnPhoto = $request->hasFile('return_photo')
             ? PublicStorageService::store($request->file('return_photo'), 'returns')
             : null;
 
-        DB::transaction(function () use ($booking, $actual, $validated, $lateDays, $lateFee, $damageFee, $damageNote, $totalFine, $depositRefunded, $returnPhoto): void {
+        DB::transaction(function () use ($booking, $actual, $validated, $lateDays, $lateFee, $damageFee, $damageNote, $totalFine, $fineAmountDue, $depositRefunded, $returnPhoto): void {
             CarReturn::updateOrCreate(
                 ['booking_id' => $booking->id],
                 [
@@ -274,11 +291,14 @@ class RentalController extends Controller
                     'denda_kerusakan' => $damageFee,
                     'catatan_kerusakan' => $damageNote,
                     'total_fine' => $totalFine,
-                    'fine_status' => $totalFine > 0 ? 'unpaid' : 'none',
+                    'fine_amount_due' => $fineAmountDue,
+                    'fine_status' => $fineAmountDue > 0 ? 'unpaid' : ($totalFine > 0 ? 'paid' : 'none'),
                     'fine_proof_image' => null,
                     'fine_paid_at' => null,
                     'return_status' => 'completed',
                     'return_photo' => $returnPhoto,
+                    'odometer_end' => $validated['odometer_end'],
+                    'fuel_level_end' => $validated['fuel_level_end'],
                     'deposit_refunded' => $depositRefunded,
                 ]
             );
@@ -312,10 +332,10 @@ class RentalController extends Controller
                 $totalFine > 0 ? 'warning' : 'success'
             ));
 
-            if ($totalFine > 0) {
+            if ($fineAmountDue > 0) {
                 $booking->user->notify(new \App\Notifications\BookingStatusNotification(
                     'Denda Diterbitkan',
-                    'Denda sebesar Rp ' . number_format($totalFine, 0, ',', '.') . " untuk booking #{$booking->id} telah diterbitkan. Silakan lakukan pelunasan.",
+                    'Sisa tagihan denda sebesar Rp ' . number_format($fineAmountDue, 0, ',', '.') . " untuk booking #{$booking->id} telah diterbitkan. Silakan lakukan pelunasan.",
                     route('customer.fines.index'),
                     'warning'
                 ));
@@ -438,28 +458,37 @@ class RentalController extends Controller
      */
     public function cancel(Request $request, Booking $booking): RedirectResponse
     {
+        $validated = $request->validate([
+            'cancelled_reason' => ['nullable', 'string', 'max:255'],
+        ]);
+
         if (! in_array($booking->booking_status, ['pending', 'confirmed', 'ongoing'], true)) {
             return back()->with('error', 'Booking ini tidak dapat dibatalkan.');
         }
 
+        if ($booking->booking_status === 'ongoing' && ! $booking->cancel_requested_at && empty($validated['cancelled_reason'])) {
+            return back()->with('error', 'Pembatalan booking ongoing memerlukan permintaan pembatalan dari customer atau alasan pembatalan dari admin.');
+        }
+
         $wasOngoing = $booking->booking_status === 'ongoing';
 
-        DB::transaction(function () use ($booking, $wasOngoing): void {
+        DB::transaction(function () use ($booking, $wasOngoing, $validated): void {
             $lockedBooking = Booking::whereKey($booking->id)->lockForUpdate()->first();
 
             if (! $lockedBooking || ! in_array($lockedBooking->booking_status, ['pending', 'confirmed', 'ongoing'], true)) {
                 return;
             }
 
-            $lockedBooking->update([
+            $updateData = [
                 'booking_status' => 'cancelled',
-            ]);
+                'cancelled_reason' => $validated['cancelled_reason'] ?? null,
+            ];
 
-            if ($lockedBooking->car && $lockedBooking->car->status === 'rented') {
-                $lockedBooking->car->update([
-                    'status' => 'available',
-                ]);
+            if ($wasOngoing && $lockedBooking->deposit_status === 'held') {
+                $updateData['deposit_status'] = 'forfeited';
             }
+
+            $lockedBooking->update($updateData);
 
             if ($wasOngoing && $lockedBooking->driver_id) {
                 Driver::where('id', $lockedBooking->driver_id)->update([
@@ -482,5 +511,17 @@ class RentalController extends Controller
         }
 
         return back()->with('success', 'Booking berhasil dibatalkan (status: cancelled).');
+    }
+
+    /**
+     * Toggle visibilitas ulasan customer (moderasi admin/staff).
+     */
+    public function toggleReviewVisibility(\App\Models\Review $review): RedirectResponse
+    {
+        $review->update(['is_visible' => ! $review->is_visible]);
+
+        $statusLabel = $review->is_visible ? 'ditampilkan' : 'disembunyikan';
+
+        return back()->with('success', "Ulasan berhasil {$statusLabel}.");
     }
 }

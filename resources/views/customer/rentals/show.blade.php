@@ -372,8 +372,43 @@
         </div>
     </div>
 
+    {{-- Konfirmasi Kondisi Awal Saat Serah Terima (Ongoing) --}}
+    @if ($booking->booking_status === 'ongoing')
+        <div class="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm mt-6">
+            <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider mb-3">Konfirmasi Kondisi Serah Terima</h3>
+            @if ($booking->handover_acknowledged_at)
+                <p class="text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-3">
+                    Kondisi awal mobil telah Anda konfirmasi sesuai pada {{ $booking->handover_acknowledged_at->format('d M Y H:i') }}.
+                </p>
+            @else
+                @if ($booking->handover_dispute_note)
+                    <p class="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 mb-3">
+                        <strong>Laporan Anda:</strong> {{ $booking->handover_dispute_note }}
+                    </p>
+                @endif
+                <div class="flex flex-wrap items-center gap-3">
+                    <form action="{{ route('customer.rentals.acknowledge-handover', $booking) }}" method="POST">
+                        @csrf
+                        <input type="hidden" name="status" value="ok">
+                        <button type="submit" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl transition-colors cursor-pointer">
+                            Kondisi Sesuai
+                        </button>
+                    </form>
+                    <form action="{{ route('customer.rentals.acknowledge-handover', $booking) }}" method="POST" class="flex flex-wrap items-center gap-2 flex-1">
+                        @csrf
+                        <input type="hidden" name="status" value="issue">
+                        <input type="text" name="handover_dispute_note" required maxlength="500" placeholder="Jelaskan jika ada masalah kondisi awal..." class="flex-1 min-w-[200px] px-3 py-2 border border-slate-200 rounded-xl text-xs">
+                        <button type="submit" class="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold rounded-xl transition-colors cursor-pointer">
+                            Ada Masalah
+                        </button>
+                    </form>
+                </div>
+            @endif
+        </div>
+    @endif
+
     {{-- Form tersembunyi & skrip klik dua kali untuk Permintaan Pembatalan --}}
-    @if ($booking->booking_status === 'ongoing' && ! str_contains((string) ($booking->carReturn?->condition_description ?? ''), '[PERMINTAAN_PEMBATALAN]') && now()->lte($booking->end_date))
+    @if ($booking->booking_status === 'ongoing' && ! $booking->cancel_requested_at && now()->lte($booking->end_date))
         <form id="form-request-cancel" action="{{ route('customer.rentals.request-cancel', $booking) }}" method="POST" class="hidden">
             @csrf
         </form>

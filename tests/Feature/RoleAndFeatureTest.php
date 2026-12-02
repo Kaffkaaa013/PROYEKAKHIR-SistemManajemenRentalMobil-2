@@ -240,6 +240,9 @@ class RoleAndFeatureTest extends TestCase
             'condition_description' => 'Lecet di bumper.',
             'denda_kerusakan' => 250000,
             'catatan_kerusakan' => 'Bumper depan penyok.',
+            'odometer_end' => 1000,
+            'fuel_level_end' => 'full',
+            'return_photo' => UploadedFile::fake()->image('ret.jpg'),
         ])->assertRedirect();
 
         $return = $booking->fresh()->carReturn;

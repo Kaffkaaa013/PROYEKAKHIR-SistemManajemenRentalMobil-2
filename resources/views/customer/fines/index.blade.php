@@ -42,8 +42,8 @@
                     <span class="font-bold text-slate-800">Rp {{ number_format($ret->denda_kerusakan, 0, ',', '.') }}</span>
                 </div>
                 <div>
-                    <span class="text-slate-400 block">Total Denda</span>
-                    <span class="font-black text-rose-600 text-sm">Rp {{ number_format($ret->total_fine, 0, ',', '.') }}</span>
+                    <span class="text-slate-400 block">Sisa Tagihan Denda</span>
+                    <span class="font-black text-rose-600 text-sm">Rp {{ number_format($ret->fine_amount_due > 0 ? $ret->fine_amount_due : ($ret->fine_status === 'unpaid' ? $ret->total_fine : 0), 0, ',', '.') }}</span>
                 </div>
                 <div>
                     <span class="text-slate-400 block">Dibayar Pada</span>

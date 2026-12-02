@@ -107,13 +107,20 @@ class RentalFlowTest extends TestCase
         $this->assertEquals('confirmed', $booking->fresh()->booking_status);
 
         // 2. Handover -> Ongoing
-        $this->actingAs($admin)->post(route('admin.rentals.handover', $booking))->assertRedirect();
+        \Illuminate\Support\Facades\Storage::fake('public');
+        $this->actingAs($admin)->post(route('admin.rentals.handover', $booking), [
+            'odometer_start' => 1000,
+            'fuel_level_start' => 'full',
+            'handover_photo' => \Illuminate\Http\UploadedFile::fake()->image('handover.jpg'),
+        ])->assertRedirect();
         $this->assertEquals('ongoing', $booking->fresh()->booking_status);
 
         // 3. Return 1 day late -> Completed + Late fee
         $this->actingAs($admin)->post(route('admin.rentals.return', $booking), [
             'actual_return_date' => now()->format('Y-m-d H:i:s'),
             'condition_description' => 'Kondisi baik.',
+            'odometer_end' => 1200,
+            'fuel_level_end' => '3/4',
         ])->assertRedirect();
 
         $booking->refresh();

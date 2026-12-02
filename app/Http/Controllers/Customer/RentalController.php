@@ -360,25 +360,15 @@ class RentalController extends Controller
             return back()->with('error', 'Batas waktu sewa telah berakhir, permintaan pembatalan tidak dapat dilakukan.');
         }
 
-        $existingReturn = $booking->carReturn;
-        $currentCondition = $existingReturn ? trim((string) $existingReturn->condition_description) : '';
+        $validated = $request->validate([
+            'cancel_request_note' => ['nullable', 'string', 'max:500'],
+        ]);
 
-        if (! str_contains($currentCondition, '[PERMINTAAN_PEMBATALAN]')) {
-            $updatedCondition = $currentCondition !== ''
-                ? '[PERMINTAAN_PEMBATALAN] ' . $currentCondition
-                : '[PERMINTAAN_PEMBATALAN] Customer mengajukan permintaan pembatalan sewa (uang booking tidak dikembalikan).';
-
-            $booking->carReturn()->updateOrCreate(
-                ['booking_id' => $booking->id],
-                [
-                    'condition_description' => $updatedCondition,
-                    'return_status'         => $existingReturn->return_status ?? 'pending',
-                    'late_days'             => $existingReturn->late_days ?? 0,
-                    'late_fee'              => $existingReturn->late_fee ?? 0,
-                    'denda_kerusakan'       => $existingReturn->denda_kerusakan ?? 0,
-                    'total_fine'            => $existingReturn->total_fine ?? 0,
-                ]
-            );
+        if (! $booking->cancel_requested_at) {
+            $booking->update([
+                'cancel_requested_at' => now(),
+                'cancel_request_note' => $validated['cancel_request_note'] ?? null,
+            ]);
         }
 
         $booking->loadMissing(['user', 'car']);
@@ -390,12 +380,58 @@ class RentalController extends Controller
                 $staff->notify(new BookingStatusNotification(
                     'Permintaan Pembatalan Booking',
                     "Booking #{$booking->id} ({$carName}) oleh {$customerName} mengajukan permintaan pembatalan sewa.",
-                    route('admin.rentals.show', $booking->id, false),
+                    route('admin.rentals.show', $booking),
                     'warning'
                 ));
             });
 
         return back()->with('success', 'Permintaan pembatalan booking berhasil dikirim ke Admin dan Petugas. Menunggu konfirmasi pembatalan.');
+    }
+
+    /**
+     * Customer konfirmasi kondisi mobil saat serah terima (Kondisi Sesuai / Ada Masalah).
+     */
+    public function acknowledgeHandover(Request $request, Booking $booking): RedirectResponse
+    {
+        if ($booking->user_id !== $request->user()->id) {
+            abort(403, 'Anda tidak memiliki akses ke booking ini.');
+        }
+
+        if ($booking->booking_status !== 'ongoing') {
+            return back()->with('error', 'Konfirmasi kondisi hanya berlaku untuk booking yang sedang berjalan.');
+        }
+
+        $validated = $request->validate([
+            'status' => ['required', 'in:ok,issue'],
+            'handover_dispute_note' => ['nullable', 'required_if:status,issue', 'string', 'max:500'],
+        ], [
+            'handover_dispute_note.required_if' => 'Jelaskan masalah kondisi mobil yang ditemukan.',
+        ]);
+
+        if ($validated['status'] === 'ok') {
+            $booking->update([
+                'handover_acknowledged_at' => now(),
+                'handover_dispute_note' => null,
+            ]);
+
+            return back()->with('success', 'Terima kasih, kondisi awal mobil telah dikonfirmasi sesuai.');
+        }
+
+        $booking->update([
+            'handover_dispute_note' => $validated['handover_dispute_note'],
+        ]);
+
+        User::whereIn('role', [User::ROLE_ADMIN, User::ROLE_STAFF])
+            ->each(function ($staff) use ($booking, $validated) {
+                $staff->notify(new BookingStatusNotification(
+                    'Laporan Kondisi Serah Terima',
+                    "Booking #{$booking->id}: customer melaporkan masalah kondisi awal ({$validated['handover_dispute_note']}).",
+                    route('admin.rentals.show', $booking),
+                    'warning'
+                ));
+            });
+
+        return back()->with('success', 'Laporan kondisi awal telah dikirim ke Admin dan Petugas.');
     }
 
     /**

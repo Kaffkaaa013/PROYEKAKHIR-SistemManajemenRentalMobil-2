@@ -14,7 +14,7 @@
 
         <div class="flex flex-wrap items-center gap-2">
             @if ($booking->booking_status === 'confirmed')
-                <form action="{{ route('admin.rentals.handover', $booking) }}" method="POST" class="flex flex-wrap items-center gap-2">
+                <form action="{{ route('admin.rentals.handover', $booking) }}" method="POST" enctype="multipart/form-data" class="flex flex-wrap items-center gap-2">
                     @csrf
                     @if ($booking->with_driver)
                         <select name="driver_id" required title="Wajib pilih sopir untuk booking dengan sopir" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700">
@@ -26,6 +26,16 @@
                             @endforeach
                         </select>
                     @endif
+                    <input type="number" name="odometer_start" required min="0" placeholder="Odometer Awal (km) *" class="w-36 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700">
+                    <select name="fuel_level_start" required class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700">
+                        <option value="">-- BBM Awal * --</option>
+                        <option value="full">Full</option>
+                        <option value="3/4">3/4</option>
+                        <option value="1/2">1/2</option>
+                        <option value="1/4">1/4</option>
+                        <option value="empty">Empty</option>
+                    </select>
+                    <input type="file" name="handover_photo" required accept="image/*" title="Foto Serah Terima (Wajib)" class="text-xs text-slate-600 file:mr-2 file:rounded-lg file:border-0 file:bg-slate-100 file:px-2.5 file:py-1.5 file:text-xs file:font-semibold">
                     <button type="submit" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl shadow-sm cursor-pointer">
                         Serahkan Mobil (Mulai Sewa)
                     </button>
@@ -149,14 +159,9 @@
                         'Mobil masih dalam masa sewa (ongoing).',
                     ];
                     $rawCondition = $existingReturn ? trim((string) $existingReturn->condition_description) : '';
-                    $hasCancelRequest = str_contains($rawCondition, '[PERMINTAAN_PEMBATALAN]');
-                    $cleanRawCondition = trim(str_replace([
-                        '[PERMINTAAN_PEMBATALAN] Customer mengajukan permintaan pembatalan sewa (uang booking tidak dikembalikan).',
-                        '[PERMINTAAN_PEMBATALAN] Customer membatalkan sewa (uang booking tidak dikembalikan).',
-                        '[PERMINTAAN_PEMBATALAN]',
-                    ], '', $rawCondition));
-                    $customerCondition = ($cleanRawCondition !== '' && !in_array($cleanRawCondition, $defaultTemplates, true))
-                        ? $cleanRawCondition
+                    $hasCancelRequest = $booking->cancel_requested_at !== null;
+                    $customerCondition = ($rawCondition !== '' && !in_array($rawCondition, $defaultTemplates, true))
+                        ? $rawCondition
                         : '';
                     $prefilledCondition = old('condition_description', $customerCondition);
                     $ratePerDay = $booking->denda_per_hari > 0 ? (float) $booking->denda_per_hari : $booking->car->lateFeePerDay();
@@ -179,6 +184,32 @@
                         @csrf
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div>
+                                <label for="odometer_end" class="block text-xs font-bold text-slate-700 uppercase mb-1">Odometer Akhir (km) <span class="text-rose-500">*</span></label>
+                                <input type="number" name="odometer_end" id="odometer_end" required min="{{ (int) ($booking->odometer_start ?? 0) }}"
+                                    value="{{ old('odometer_end', $booking->odometer_start ?? 0) }}"
+                                    class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm">
+                                @if ($booking->odometer_start !== null)
+                                    <p class="text-[11px] text-slate-500 mt-1">Odometer awal: {{ number_format($booking->odometer_start, 0, ',', '.') }} km</p>
+                                @endif
+                                @error('odometer_end') <p class="text-xs text-rose-600 mt-1">{{ $message }}</p> @enderror
+                            </div>
+                            <div>
+                                <label for="fuel_level_end" class="block text-xs font-bold text-slate-700 uppercase mb-1">Level BBM Akhir <span class="text-rose-500">*</span></label>
+                                <select name="fuel_level_end" id="fuel_level_end" required class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm bg-white">
+                                    <option value="">-- Pilih Level BBM --</option>
+                                    @foreach (['full' => 'Full', '3/4' => '3/4', '1/2' => '1/2', '1/4' => '1/4', 'empty' => 'Empty'] as $val => $lbl)
+                                        <option value="{{ $val }}" @selected(old('fuel_level_end', $booking->fuel_level_start) === $val)>{{ $lbl }}</option>
+                                    @endforeach
+                                </select>
+                                @if ($booking->fuel_level_start)
+                                    <p class="text-[11px] text-slate-500 mt-1">BBM awal: {{ strtoupper($booking->fuel_level_start) }}</p>
+                                @endif
+                                @error('fuel_level_end') <p class="text-xs text-rose-600 mt-1">{{ $message }}</p> @enderror
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
                                 <label for="actual_return_date" class="block text-xs font-bold text-slate-700 uppercase mb-1">Tanggal Pengembalian Aktual *</label>
                                 <input type="datetime-local" name="actual_return_date" id="actual_return_date"
                                     min="{{ $booking->start_date->format('Y-m-d\TH:i') }}"
@@ -191,6 +222,32 @@
                                 <span class="text-sm font-black">Rp {{ number_format($ratePerDay, 0, ',', '.') }} / hari</span>
                                 <span id="lateFeePreview" class="block mt-1 text-[11px]"></span>
                                 <span class="block text-[10px] text-rose-600/80">Dihitung otomatis oleh sistem dari selisih hari setelah {{ $booking->end_date->format('d M Y H:i') }}.</span>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label for="odometer_end" class="block text-xs font-bold text-slate-700 uppercase mb-1">Odometer Akhir (km) <span class="text-rose-500">*</span></label>
+                                <input type="number" name="odometer_end" id="odometer_end" required min="{{ (int) ($booking->odometer_start ?? 0) }}"
+                                    value="{{ old('odometer_end', $booking->odometer_start ?? 0) }}"
+                                    class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm">
+                                @if ($booking->odometer_start !== null)
+                                    <p class="text-[11px] text-slate-500 mt-1">Odometer awal: {{ number_format($booking->odometer_start, 0, ',', '.') }} km</p>
+                                @endif
+                                @error('odometer_end') <p class="text-xs text-rose-600 mt-1">{{ $message }}</p> @enderror
+                            </div>
+                            <div>
+                                <label for="fuel_level_end" class="block text-xs font-bold text-slate-700 uppercase mb-1">Level BBM Akhir <span class="text-rose-500">*</span></label>
+                                <select name="fuel_level_end" id="fuel_level_end" required class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm bg-white">
+                                    <option value="">-- Pilih Level BBM --</option>
+                                    @foreach (['full' => 'Full', '3/4' => '3/4', '1/2' => '1/2', '1/4' => '1/4', 'empty' => 'Empty'] as $val => $lbl)
+                                        <option value="{{ $val }}" @selected(old('fuel_level_end', $booking->fuel_level_start) === $val)>{{ $lbl }}</option>
+                                    @endforeach
+                                </select>
+                                @if ($booking->fuel_level_start)
+                                    <p class="text-[11px] text-slate-500 mt-1">BBM awal: {{ strtoupper($booking->fuel_level_start) }}</p>
+                                @endif
+                                @error('fuel_level_end') <p class="text-xs text-rose-600 mt-1">{{ $message }}</p> @enderror
                             </div>
                         </div>
 
@@ -415,7 +472,7 @@
     </div>
 
     {{-- Form tersembunyi untuk konfirmasi pembatalan booking ongoing oleh Admin / Petugas --}}
-    @if ($booking->booking_status === 'ongoing' && str_contains((string) ($booking->carReturn?->condition_description ?? ''), '[PERMINTAAN_PEMBATALAN]'))
+    @if ($booking->booking_status === 'ongoing' && $booking->cancel_requested_at)
         <form id="admin-cancel-ongoing-form" action="{{ route('admin.rentals.cancel', $booking) }}" method="POST" class="hidden">
             @csrf
         </form>

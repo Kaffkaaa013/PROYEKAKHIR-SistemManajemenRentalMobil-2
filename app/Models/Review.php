@@ -28,6 +28,7 @@ class Review extends Model
         'booking_id',
         'rating',
         'comment',
+        'is_visible',
     ];
 
     /**
@@ -39,6 +40,7 @@ class Review extends Model
     {
         return [
             'rating' => 'integer',
+            'is_visible' => 'boolean',
         ];
     }
 

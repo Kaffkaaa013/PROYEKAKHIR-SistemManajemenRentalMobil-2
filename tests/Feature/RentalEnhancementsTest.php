@@ -229,6 +229,7 @@ class RentalEnhancementsTest extends TestCase
             $this->actingAs($staff)->post(route('admin.rentals.return', $b), [
                 'actual_return_date' => now()->format('Y-m-d\TH:i'),
                 'condition_description' => 'OK', 'late_fee_per_day' => 1, 'late_fee' => 1,
+                'odometer_end' => 1200, 'fuel_level_end' => 'full',
             ])->assertSessionHasNoErrors();
         }
 
@@ -247,6 +248,7 @@ class RentalEnhancementsTest extends TestCase
 
         $this->actingAs($staff)->post(route('admin.rentals.return', $booking), [
             'actual_return_date' => now()->format('Y-m-d\TH:i'), 'condition_description' => 'OK',
+            'odometer_end' => 1200, 'fuel_level_end' => 'full',
         ])->assertSessionHasNoErrors();
 
         $this->assertEquals(100000, (float) $booking->fresh()->carReturn->late_fee);
@@ -268,6 +270,8 @@ class RentalEnhancementsTest extends TestCase
         $this->actingAs($staff)->post(route('admin.rentals.return', $booking), [
             'actual_return_date' => now()->format('Y-m-d\TH:i'), 'condition_description' => 'Lecet',
             'denda_kerusakan' => 300000, 'catatan_kerusakan' => 'Bumper belakang lecet 20cm.',
+            'odometer_end' => 1200, 'fuel_level_end' => 'full',
+            'return_photo' => UploadedFile::fake()->image('ret.jpg'),
         ])->assertSessionHasNoErrors();
 
         $return = $booking->fresh()->carReturn;
@@ -348,6 +352,7 @@ class RentalEnhancementsTest extends TestCase
             'company_name' => 'RentCar', 'company_address' => 'Jl. Alamat Terbaru 99', 'company_phone' => '0811-0000',
             'company_email' => 'baru@rentcar.test', 'bank_info' => 'BCA 1',
         ])->assertSessionHasNoErrors();
+        auth()->logout();
         $this->get(route('homepage'))->assertSee('Jl. Alamat Terbaru 99')->assertSee('baru@rentcar.test');
         $this->get(route('homepage'))->assertHeader('Cache-Control');
         $this->assertStringContainsString('no-store', $this->get(route('homepage'))->headers->get('Cache-Control'));

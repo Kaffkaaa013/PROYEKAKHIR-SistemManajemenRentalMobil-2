@@ -31,12 +31,15 @@ class CarReturn extends Model
         'denda_kerusakan',
         'catatan_kerusakan',
         'total_fine',
+        'fine_amount_due',
         'fine_status',
         'fine_payment_method',
         'fine_proof_image',
         'fine_paid_at',
         'return_status',
         'return_photo',
+        'odometer_end',
+        'fuel_level_end',
         'deposit_refunded',
     ];
 

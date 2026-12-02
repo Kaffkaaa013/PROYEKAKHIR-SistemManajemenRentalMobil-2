@@ -50,6 +50,13 @@ class Booking extends Model
         'ktp_image',
         'sim_image',
         'handover_photo',
+        'odometer_start',
+        'fuel_level_start',
+        'handover_acknowledged_at',
+        'handover_dispute_note',
+        'cancel_requested_at',
+        'cancel_request_note',
+        'cancelled_reason',
         'booking_status',
         'payment_deadline',
         'notes',
@@ -75,6 +82,8 @@ class Booking extends Model
             'payment_deadline' => 'datetime',
             'terms_accepted_at' => 'datetime',
             'late_fee_accepted_at' => 'datetime',
+            'handover_acknowledged_at' => 'datetime',
+            'cancel_requested_at' => 'datetime',
             'denda_per_hari' => 'decimal:2',
         ];
     }
