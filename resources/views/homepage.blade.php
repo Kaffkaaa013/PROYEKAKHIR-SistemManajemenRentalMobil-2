@@ -99,7 +99,7 @@
 
                     {{-- Gambar Mobil Sedan Modern --}}
                     <img
-                        src="https://images.unsplash.com/photo-1550355291-bbee04a92027?auto=format&fit=crop&w=800&q=80"
+                        src="{{ \App\Services\PublicStorageService::url('cars/fortuner.jpg') }}"
                         alt="RentCar - Mobil Rental Nyaman"
                         class="w-full h-auto object-contain rounded-2xl drop-shadow-2xl relative z-10 transition-transform duration-500 hover:scale-[1.02]"
                     >
@@ -274,7 +274,7 @@
             <div class="lg:col-span-5 relative">
                 <div class="rounded-2xl overflow-hidden shadow-md">
                     <img
-                        src="https://images.unsplash.com/photo-1549399542-7e3f8b79c341?auto=format&fit=crop&w=800&q=80"
+                        src="{{ \App\Services\PublicStorageService::url('cars/xpander.jpg') }}"
                         alt="Armada RentCar"
                         class="w-full h-80 object-cover"
                     >
