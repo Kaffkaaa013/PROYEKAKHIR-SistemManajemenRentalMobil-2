@@ -1,374 +1,437 @@
 {{--
-    Halaman Utama (Customer) - Sistem Manajemen Rental Mobil
-    ========================================================
-    Sesuai acuan desain visual pada referensi UI/UX & Terhubung ke Database MySQL/SQLite:
-    - Navbar modern dengan navigasi jelas
-    - Hero section modern dengan form pencarian
-    - Katalog mobil pilihan dengan card yang rapi & konsisten dari database
-    - Desain responsif (desktop, tablet & mobile)
-    - Tema warna navy/dark blue (#0f2557), putih, dan aksen biru muda
-    - Tidak menyertakan proses booking/pembayaran (hanya tampilan homepage & katalog)
+    Halaman Utama - Edisi Editorial Premium
+    ======================================
+    Prinsip desain:
+    - Tipografi besar & tenang, sedikit dekorasi
+    - Section bernomor dengan hairline, bukan kartu generik
+    - Hover state yang disengaja di setiap elemen interaktif
+    - Armada sebagai visual utama, bukan sekadar thumbnail
 --}}
 
 @extends(auth()->check() ? 'layouts.dashboard' : 'layouts.app')
 
-@section('title', 'RentCar - Rental Mobil Mudah & Nyaman')
+@section('title', 'RentCar - Rental Mobil Premium & Transparan')
 
 @section('content')
 
 {{-- =========================================================================
-     1. HERO SECTION (Sesuai Mockup Desain: Banner Modern Bernuansa Cerah & Rapi)
+     HERO - Split editorial, headline besar, armada sebagai focal point
      ========================================================================= --}}
-<section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 pb-12">
-    <div class="relative bg-gradient-to-r from-[#e9f0f8] via-[#e2ecf7] to-[#d8e6f5] rounded-3xl overflow-hidden border border-slate-200/60 shadow-sm">
-        {{-- Siluet Latar Belakang Gedung Perkotaan Halus --}}
-        <div class="absolute inset-0 opacity-15 pointer-events-none bg-[radial-gradient(#1e40af_1px,transparent_1px)] [background-size:16px_16px]"></div>
+<section class="relative">
+    <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 pt-14 pb-16 sm:pt-20 sm:pb-24">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-8 items-center">
 
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center min-h-[460px] p-8 sm:p-12 lg:p-14 relative z-10">
-            {{-- Kolom Kiri: Headline & Widget Pencarian --}}
-            <div class="lg:col-span-7 space-y-6">
-                <div>
-                    <h1 class="text-3xl sm:text-4xl lg:text-5xl font-black text-[#0f2557] tracking-tight leading-[1.15]">
-                        Rental Mobil<br>
-                        <span class="text-blue-600">Mudah & Nyaman</span>
-                    </h1>
-                    <p class="mt-4 text-base sm:text-lg text-slate-600 max-w-xl leading-relaxed">
-                        Temukan mobil terbaik untuk perjalananmu dengan harga terjangkau.
-                    </p>
+            {{-- Kolom Kiri: Copy + Pencarian --}}
+            <div class="lg:col-span-7">
+                <div class="flex items-center gap-3 mb-7">
+                    <span class="h-px w-10 bg-brand-400"></span>
+                    <span class="text-[11px] font-bold uppercase tracking-[0.25em] text-brand-300">Rental Mobil — Jabodetabek</span>
                 </div>
 
-                {{-- Widget Filter & Pencarian Katalog --}}
-                <div class="bg-white/95 backdrop-blur-md p-3 rounded-2xl shadow-lg border border-white/80 max-w-xl">
-                    <form action="{{ route('cars.index') }}" method="GET" class="space-y-2">
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                            <div class="sm:col-span-2 flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200">
-                                <i data-lucide="search" class="w-4 h-4 text-slate-400 shrink-0"></i>
-                                <input
-                                    type="text"
-                                    name="search"
-                                    placeholder="Cari nama atau merek..."
-                                    class="w-full bg-transparent border-none text-xs sm:text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-0 font-medium"
-                                >
-                            </div>
+                <h1 class="font-display text-[2.75rem] leading-[1.02] sm:text-6xl lg:text-[4.25rem] font-semibold text-white tracking-tight">
+                    Armada terbaik.<br>
+                    <span class="text-slate-500">Harga yang jujur.</span>
+                </h1>
 
-                            <div class="px-2.5 py-2 rounded-xl bg-slate-50 border border-slate-200 flex items-center">
-                                <select
-                                    name="category_id"
-                                    class="w-full bg-transparent border-none text-xs text-slate-700 font-medium focus:outline-none focus:ring-0 cursor-pointer"
-                                >
-                                    <option value="">Semua Tipe</option>
-                                    @foreach($categories as $cat)
-                                        <option value="{{ $cat->id }}">{{ $cat->name }}</option>
-                                    @endforeach
-                                </select>
-                            </div>
+                <p class="mt-6 max-w-md text-[15px] leading-relaxed text-slate-400">
+                    Lebih dari 50 unit terawat dengan dokumen lengkap. Booking online, bayar transparan, dan pengembalian yang jelas aturannya.
+                </p>
+
+                {{-- Search bar - satu kesatuan, tanpa kartu --}}
+                <form action="{{ route('cars.index') }}" method="GET" class="mt-9 max-w-xl">
+                    <div class="flex flex-col sm:flex-row items-stretch gap-px overflow-hidden rounded-2xl border border-white/10 bg-ink-850">
+                        <div class="flex flex-1 items-center gap-2.5 px-4">
+                            <i data-lucide="search" class="h-4 w-4 shrink-0 text-slate-500"></i>
+                            <input
+                                type="text"
+                                name="search"
+                                placeholder="Cari merek atau model…"
+                                class="w-full bg-transparent py-3.5 text-sm text-white placeholder-slate-500 focus:outline-none"
+                            >
                         </div>
-
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                            <input type="date" name="start_date" min="{{ now()->format('Y-m-d') }}" title="Tanggal Mulai" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700">
-                            <input type="date" name="end_date" min="{{ now()->format('Y-m-d') }}" title="Tanggal Selesai" class="w-full px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700">
-                            <button type="submit" class="w-full px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl transition-colors cursor-pointer">
-                                Cari Mobil
-                            </button>
+                        <div class="hidden sm:block w-px bg-white/[0.07]"></div>
+                        <div class="flex items-center px-4 sm:w-44">
+                            <select name="category_id" class="w-full cursor-pointer bg-transparent py-3.5 text-sm text-slate-300 focus:outline-none [&>option]:bg-ink-800">
+                                <option value="">Semua tipe</option>
+                                @foreach($categories as $cat)
+                                    <option value="{{ $cat->id }}">{{ $cat->name }}</option>
+                                @endforeach
+                            </select>
                         </div>
-                    </form>
-                </div>
+                        <div class="hidden sm:block w-px bg-white/[0.07]"></div>
+                        <div class="flex items-center gap-2 px-4 sm:w-52">
+                            <input type="date" name="start_date" min="{{ now()->format('Y-m-d') }}" title="Tanggal mulai" class="w-full bg-transparent py-3.5 text-xs text-slate-300 focus:outline-none [color-scheme:dark]">
+                            <span class="text-slate-600">→</span>
+                            <input type="date" name="end_date" min="{{ now()->format('Y-m-d') }}" title="Tanggal selesai" class="w-full bg-transparent py-3.5 text-xs text-slate-300 focus:outline-none [color-scheme:dark]">
+                        </div>
+                        <button type="submit" class="group/btn flex items-center justify-center gap-2 bg-white px-6 py-3.5 text-sm font-bold text-ink-950 transition-colors duration-200 hover:bg-brand-300 sm:w-auto">
+                            <span>Cari</span>
+                            <i data-lucide="arrow-right" class="h-4 w-4 transition-transform duration-200 group-hover/btn:translate-x-0.5"></i>
+                        </button>
+                    </div>
+                </form>
 
-                {{-- Fitur Singkat di Bawah Form --}}
-                <div class="flex flex-wrap items-center gap-6 pt-2 text-xs font-semibold text-slate-500">
-                    <div class="flex items-center gap-1.5">
-                        <i data-lucide="check-circle-2" class="w-4 h-4 text-blue-600"></i>
-                        <span>Harga Transparan</span>
-                    </div>
-                    <div class="flex items-center gap-1.5">
-                        <i data-lucide="check-circle-2" class="w-4 h-4 text-blue-600"></i>
-                        <span>Kondisi Mobil Prima</span>
-                    </div>
-                    <div class="flex items-center gap-1.5">
-                        <i data-lucide="check-circle-2" class="w-4 h-4 text-blue-600"></i>
-                        <span>Bisa Lepas Kunci</span>
-                    </div>
+                {{-- Trust indicators — minimal, satu baris --}}
+                <div class="mt-7 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs font-medium text-slate-500">
+                    <span class="flex items-center gap-1.5"><i data-lucide="check" class="h-3.5 w-3.5 text-emerald-400"></i>Tanpa biaya tersembunyi</span>
+                    <span class="flex items-center gap-1.5"><i data-lucide="check" class="h-3.5 w-3.5 text-emerald-400"></i>Bisa lepas kunci</span>
+                    <span class="flex items-center gap-1.5"><i data-lucide="check" class="h-3.5 w-3.5 text-emerald-400"></i>Verifikasi cepat</span>
                 </div>
             </div>
 
-            {{-- Kolom Kanan: Foto Mobil Utama Hero (Sesuai Referensi Sedan Putih Mewah) --}}
-            <div class="lg:col-span-5 flex justify-center lg:justify-end relative">
-                <div class="relative w-full max-w-lg">
-                    {{-- Lingkaran Dekorasi di Belakang Mobil --}}
-                    <div class="absolute -top-10 -right-10 w-72 h-72 bg-blue-300/30 rounded-full blur-2xl pointer-events-none"></div>
+            {{-- Kolom Kanan: Visual armada --}}
+            <div class="lg:col-span-5 relative">
+                <div class="relative">
+                    {{-- Frame tipis di sekitar foto --}}
+                    <div class="absolute -inset-3 rounded-3xl border border-white/[0.06] pointer-events-none"></div>
+                    <div class="absolute -inset-3 rounded-3xl bg-gradient-to-tr from-brand-500/[0.07] to-transparent pointer-events-none"></div>
 
-                    {{-- Gambar Mobil Sedan Modern --}}
                     <img
                         src="{{ \App\Services\PublicStorageService::url('cars/fortuner.jpg') }}"
-                        alt="RentCar - Mobil Rental Nyaman"
-                        class="w-full h-auto object-contain rounded-2xl drop-shadow-2xl relative z-10 transition-transform duration-500 hover:scale-[1.02]"
+                        alt="Armada RentCar"
+                        class="relative w-full rounded-2xl object-contain drop-shadow-[0_40px_60px_rgba(0,0,0,0.55)]"
                     >
+
+                    {{-- Floating rating card --}}
+                    <div class="absolute -bottom-5 left-5 flex items-center gap-3 rounded-xl border border-white/10 bg-ink-900/90 px-4 py-3 backdrop-blur-md shadow-2xl shadow-black/50">
+                        <div class="flex h-10 w-10 items-center justify-center rounded-lg bg-amber-400/15">
+                            <i data-lucide="star" class="h-5 w-5 fill-amber-300 text-amber-300"></i>
+                        </div>
+                        <div>
+                            <p class="font-display text-sm font-bold text-white leading-none">4.9 / 5.0</p>
+                            <p class="mt-1 text-[11px] text-slate-400">dari 500+ penyewa</p>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
-    </div>
 
-
-</section>
-
-{{-- =========================================================================
-     2. KATALOG MOBIL ("Mobil Pilihan")
-     ========================================================================= --}}
-<section id="katalog" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 scroll-mt-24">
-    {{-- Header Bagian Katalog Sesuai Desain Mockup --}}
-    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4 mb-8">
-        <div>
-            {{-- Indikator Garis Biru di Atas Judul (Sesuai Referensi Mockup) --}}
-            <div class="w-12 h-1 bg-blue-600 rounded-full mb-2"></div>
-            <h2 class="text-2xl sm:text-3xl font-black text-[#0f2557] tracking-tight">
-                Mobil Pilihan
-            </h2>
-            <p class="text-sm text-slate-500 mt-1">
-                Koleksi kendaraan terbaik, terawat, dan siap untuk disewa.
-            </p>
-        </div>
-
-        {{-- Filter Kategori Berupa Tab / Pill --}}
-        <div class="flex items-center gap-2 overflow-x-auto pb-2 sm:pb-0 w-full sm:w-auto" id="filterTabs">
-            <button
-                type="button"
-                onclick="setCategoryFilter('all', this)"
-                class="category-tab px-4 py-1.5 rounded-full text-xs font-semibold bg-blue-600 text-white shadow-sm transition-all cursor-pointer"
-                data-category="all"
-            >
-                Semua
-            </button>
-            @foreach($categories as $cat)
-                <button
-                    type="button"
-                    onclick="setCategoryFilter('{{ $cat->name }}', this)"
-                    class="category-tab px-4 py-1.5 rounded-full text-xs font-semibold bg-white text-slate-600 hover:bg-slate-100 border border-slate-200 transition-all cursor-pointer"
-                    data-category="{{ $cat->name }}"
-                >
-                    {{ $cat->name }}
-                </button>
+        {{-- Statistik — satu baris dengan pembatas tipis --}}
+        <div class="mt-20 grid grid-cols-2 lg:grid-cols-4 border-t border-white/[0.07] pt-8">
+            @foreach ([
+                ['value' => '50+', 'label' => 'Unit armada'],
+                ['value' => '500+', 'label' => 'Penyewa puas'],
+                ['value' => '4.9', 'label' => 'Rating layanan'],
+                ['value' => '24 jam', 'label' => 'Verifikasi bayar'],
+            ] as $i => $stat)
+                <div class="{{ $i > 0 ? 'lg:border-l lg:border-white/[0.07] lg:pl-8' : '' }} {{ $i % 2 === 1 ? 'border-l border-white/[0.07] pl-6 lg:pl-8' : '' }} py-1">
+                    <p class="font-display text-3xl font-semibold tracking-tight text-white">{{ $stat['value'] }}</p>
+                    <p class="mt-1 text-[11px] font-medium uppercase tracking-[0.15em] text-slate-500">{{ $stat['label'] }}</p>
+                </div>
             @endforeach
         </div>
     </div>
-
-    {{-- Grid Kartu Mobil --}}
-    {{-- Data mobil diambil dari database (Tabel cars & car_categories) --}}
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6" id="carCardsGrid">
-        @forelse ($cars->take(8) as $car)
-            <div
-                class="car-card-item"
-                data-name="{{ strtolower($car->name) }}"
-                data-brand="{{ strtolower($car->brand) }}"
-                data-category="{{ $car->category->name ?? '' }}"
-            >
-                @include('components.car-card', ['car' => $car])
-            </div>
-        @empty
-            <div class="col-span-full py-12 text-center bg-white rounded-2xl border border-slate-200 p-8">
-                <i data-lucide="car-front" class="w-12 h-12 text-slate-300 mx-auto mb-3"></i>
-                <h3 class="font-bold text-slate-700">Belum ada data mobil</h3>
-                <p class="text-sm text-slate-500 mt-1">Jalankan migration dan seeder database untuk mengisi data mobil.</p>
-            </div>
-        @endforelse
-    </div>
-
-    {{-- Pesan Ketika Hasil Pencarian / Filter Kosong --}}
-    <div id="noResultsMessage" class="hidden py-16 text-center bg-white rounded-2xl border border-slate-200 p-8 my-6">
-        <div class="w-16 h-16 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center mx-auto mb-4">
-            <i data-lucide="search-x" class="w-8 h-8"></i>
-        </div>
-        <h3 class="font-bold text-lg text-slate-800">Mobil Tidak Ditemukan</h3>
-        <p class="text-sm text-slate-500 max-w-md mx-auto mt-1 mb-5">
-            Tidak ada mobil yang cocok dengan kriteria pencarian Anda. Coba kata kunci atau jenis mobil lain.
-        </p>
-        <button
-            type="button"
-            onclick="resetFilters()"
-            class="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold transition-colors cursor-pointer"
-        >
-            Reset Pencarian
-        </button>
-    </div>
-
-    <div class="mt-10 text-center">
-        <a href="{{ route('cars.index') }}" class="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-6 py-3 text-sm font-bold text-white shadow-sm hover:bg-blue-700 transition-colors">
-            <i data-lucide="layout-grid" class="w-4 h-4"></i>
-            Lihat Katalog Lengkap
-        </a>
-        <p class="mt-2 text-xs text-slate-400">Cari, filter tanggal, dan bandingkan seluruh armada kami.</p>
-    </div>
 </section>
 
 {{-- =========================================================================
-     3. BAGIAN KEUNGGULAN (Mengapa Memilih Kami?)
+     CARA SEWA - Daftar bernomor editorial
      ========================================================================= --}}
-<section id="keunggulan" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 scroll-mt-20">
-    <div class="text-center max-w-2xl mx-auto mb-12">
-        <span class="text-xs font-bold text-blue-600 uppercase tracking-widest bg-blue-50 px-3 py-1 rounded-full border border-blue-100">
-            Keunggulan Kami
-        </span>
-        <h2 class="text-2xl sm:text-3xl font-black text-[#0f2557] tracking-tight mt-3">
-            Mengapa Memilih RentCar?
-        </h2>
-        <p class="text-sm text-slate-500 mt-2">
-            Kami menghadirkan pengalaman rental mobil yang aman, nyaman, dan transparan untuk setiap perjalanan Anda.
-        </p>
-    </div>
-
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        {{-- Keunggulan 1: Pilihan Mobil Beragam --}}
-        <div class="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-md transition-shadow">
-            <div class="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center mb-4">
-                <i data-lucide="car" class="w-6 h-6"></i>
-            </div>
-            <h3 class="font-bold text-base text-slate-900 mb-2">Pilihan Mobil Beragam</h3>
-            <p class="text-xs text-slate-500 leading-relaxed">
-                Tersedia berbagai pilihan mulai dari city car hemat, MPV keluarga, hingga SUV premium yang siap jalan.
-            </p>
-        </div>
-
-        {{-- Keunggulan 2: Harga Transparan --}}
-        <div class="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-md transition-shadow">
-            <div class="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center mb-4">
-                <i data-lucide="badge-dollar-sign" class="w-6 h-6"></i>
-            </div>
-            <h3 class="font-bold text-base text-slate-900 mb-2">Harga Transparan</h3>
-            <p class="text-xs text-slate-500 leading-relaxed">
-                Tarif jelas tanpa biaya tersembunyi. Apa yang Anda lihat pada katalog adalah harga yang Anda bayarkan.
-            </p>
-        </div>
-
-        {{-- Keunggulan 3: Proses Cepat & Mudah --}}
-        <div class="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-md transition-shadow">
-            <div class="w-12 h-12 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-4">
-                <i data-lucide="sparkles" class="w-6 h-6"></i>
-            </div>
-            <h3 class="font-bold text-base text-slate-900 mb-2">Proses Cepat & Mudah</h3>
-            <p class="text-xs text-slate-500 leading-relaxed">
-                Persyaratan sederhana dengan verifikasi cepat sehingga mobil dapat segera Anda gunakan tepat waktu.
-            </p>
-        </div>
-
-        {{-- Keunggulan 4: Armada Terawat & Bersih --}}
-        <div class="bg-white p-6 rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-md transition-shadow">
-            <div class="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center mb-4">
-                <i data-lucide="shield-check" class="w-6 h-6"></i>
-            </div>
-            <h3 class="font-bold text-base text-slate-900 mb-2">Armada Terawat & Aman</h3>
-            <p class="text-xs text-slate-500 leading-relaxed">
-                Setiap unit rutin diservis berkala, dibersihkan higienis, dan diasuransikan demi keselamatan perjalanan.
-            </p>
-        </div>
-    </div>
-
-
-</section>
-
-{{-- =========================================================================
-     4. BAGIAN TENTANG KAMI
-     ========================================================================= --}}
-<section id="tentang" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 scroll-mt-20">
-    <div class="bg-white rounded-3xl border border-slate-200/80 p-8 sm:p-12 lg:p-14 shadow-sm">
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-            {{-- Kolom Kiri: Foto / Ilustrasi Armada --}}
-            <div class="lg:col-span-5 relative">
-                <div class="rounded-2xl overflow-hidden shadow-md">
-                    <img
-                        src="{{ \App\Services\PublicStorageService::url('cars/xpander.jpg') }}"
-                        alt="Armada RentCar"
-                        class="w-full h-80 object-cover"
-                    >
-                </div>
-                {{-- Floating Badge Statistik --}}
-                <div class="absolute -bottom-4 -right-4 bg-[#0f2557] text-white p-4 rounded-2xl shadow-xl flex items-center gap-3">
-                    <div class="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center font-bold">
-                        <i data-lucide="award" class="w-5 h-5"></i>
-                    </div>
-                    <div>
-                        <div class="text-lg font-black">5+ Tahun</div>
-                        <div class="text-xs text-blue-200">Melayani Perjalanan</div>
-                    </div>
-                </div>
-            </div>
-
-            {{-- Kolom Kanan: Deskripsi Tentang Kami --}}
-            <div class="lg:col-span-7 space-y-5">
-                <span class="text-xs font-bold text-blue-600 uppercase tracking-widest bg-blue-50 px-3 py-1 rounded-full border border-blue-100">
-                    Tentang Kami
-                </span>
-                <h2 class="text-2xl sm:text-3xl font-black text-[#0f2557] tracking-tight">
-                    Mitra Terpercaya Perjalanan Anda Sejak Hari Pertama
+<section id="cara-sewa" class="border-t border-white/[0.06] scroll-mt-24">
+    <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-20 sm:py-28">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-10">
+            {{-- Label section sticky --}}
+            <div class="lg:col-span-4">
+                <p class="text-[11px] font-bold uppercase tracking-[0.25em] text-brand-300">Proses</p>
+                <h2 class="mt-4 font-display text-3xl sm:text-4xl font-semibold text-white tracking-tight leading-tight">
+                    Sewa mobil dalam empat langkah.
                 </h2>
-                <p class="text-sm sm:text-base text-slate-600 leading-relaxed">
-                    RentCar adalah penyedia jasa rental mobil profesional yang berkomitmen memberikan kenyamanan, keamanan, dan efisiensi transportasi bagi perorangan maupun perusahaan. Kami memahami bahwa mobilitas Anda adalah hal utama.
+                <p class="mt-4 text-sm leading-relaxed text-slate-400 max-w-xs">
+                    Semua bisa dilakukan dari dashboard — tanpa datang ke kantor sebelum jadwal pengambilan.
                 </p>
-                <p class="text-sm sm:text-base text-slate-600 leading-relaxed">
-                    Dengan komitmen pelayanan prima, setiap unit kami menjalani inspeksi kelayakan berkala serta pembersihan menyeluruh sebelum diserahkan kepada pelanggan. Kepuasan Anda adalah prioritas nomor satu kami.
+                <a href="{{ route('register') }}" class="mt-8 inline-flex items-center gap-2 text-sm font-bold text-white group">
+                    <span class="border-b border-brand-400/50 pb-0.5 group-hover:border-brand-300 transition-colors">Mulai sekarang</span>
+                    <i data-lucide="arrow-up-right" class="h-4 w-4 text-brand-400 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"></i>
+                </a>
+            </div>
+
+            {{-- Langkah-langkah --}}
+            <div class="lg:col-span-8 divide-y divide-white/[0.07] border-t border-white/[0.07]">
+                @foreach ([
+                    ['step' => '01', 'title' => 'Pilih mobil & tanggal', 'desc' => 'Jelajahi armada, cek ketersediaan real-time, dan lihat estimasi harga sebelum booking.'],
+                    ['step' => '02', 'title' => 'Isi data & setujui syarat', 'desc' => 'Lengkapi data penyewa, pilih metode pengambilan, dan setujui ketentuan sewa yang tercatat.'],
+                    ['step' => '03', 'title' => 'Bayar & verifikasi', 'desc' => 'Transfer sesuai tagihan lalu unggah bukti bayar. Tim kami memverifikasi maksimal 1×24 jam.'],
+                    ['step' => '04', 'title' => 'Ambil, nikmati, kembalikan', 'desc' => 'Datang sesuai jadwal serah terima. Kondisi awal dan akhir dicatat lengkap dengan foto.'],
+                ] as $step)
+                    <div class="group grid grid-cols-[auto_1fr] sm:grid-cols-[80px_1fr] gap-5 sm:gap-8 py-7 transition-colors duration-300 hover:bg-white/[0.015] sm:px-4 -mx-4 rounded-xl">
+                        <span class="font-display text-sm font-semibold text-brand-400/70 pt-1 group-hover:text-brand-300 transition-colors">{{ $step['step'] }}</span>
+                        <div>
+                            <h3 class="font-display text-lg font-semibold text-white group-hover:text-brand-200 transition-colors">{{ $step['title'] }}</h3>
+                            <p class="mt-1.5 text-sm leading-relaxed text-slate-400 max-w-lg">{{ $step['desc'] }}</p>
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+        </div>
+    </div>
+</section>
+
+{{-- =========================================================================
+     KATALOG - Grid armada dengan filter
+     ========================================================================= --}}
+<section id="katalog" class="border-t border-white/[0.06] scroll-mt-24">
+    <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-20 sm:py-28">
+        {{-- Header section --}}
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-6 mb-10">
+            <div>
+                <p class="text-[11px] font-bold uppercase tracking-[0.25em] text-brand-300">Armada</p>
+                <h2 class="mt-4 font-display text-3xl sm:text-4xl font-semibold text-white tracking-tight">
+                    Mobil pilihan minggu ini.
+                </h2>
+            </div>
+
+            {{-- Filter kategori --}}
+            <div class="flex items-center gap-1 overflow-x-auto rounded-full border border-white/10 bg-ink-850 p-1" id="filterTabs">
+                <button
+                    type="button"
+                    onclick="setCategoryFilter('all', this)"
+                    class="category-tab shrink-0 rounded-full px-4 py-1.5 text-xs font-bold transition-all duration-200 cursor-pointer bg-white text-ink-950"
+                    data-category="all"
+                >
+                    Semua
+                </button>
+                @foreach($categories as $cat)
+                    <button
+                        type="button"
+                        onclick="setCategoryFilter('{{ $cat->name }}', this)"
+                        class="category-tab shrink-0 rounded-full px-4 py-1.5 text-xs font-bold transition-all duration-200 cursor-pointer text-slate-400 hover:text-white"
+                        data-category="{{ $cat->name }}"
+                    >
+                        {{ $cat->name }}
+                    </button>
+                @endforeach
+            </div>
+        </div>
+
+        {{-- Grid kartu mobil --}}
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5" id="carCardsGrid">
+            @forelse ($cars->take(8) as $car)
+                <div
+                    class="car-card-item"
+                    data-name="{{ strtolower($car->name) }}"
+                    data-brand="{{ strtolower($car->brand) }}"
+                    data-category="{{ $car->category->name ?? '' }}"
+                >
+                    @include('components.car-card', ['car' => $car])
+                </div>
+            @empty
+                <div class="col-span-full py-16 text-center border border-dashed border-white/10 rounded-2xl">
+                    <i data-lucide="car-front" class="w-10 h-10 text-slate-600 mx-auto mb-4"></i>
+                    <p class="font-display font-semibold text-white">Belum ada unit tersedia</p>
+                    <p class="text-sm text-slate-500 mt-1">Jalankan seeder untuk mengisi data armada.</p>
+                </div>
+            @endforelse
+        </div>
+
+        {{-- Empty state --}}
+        <div id="noResultsMessage" class="hidden py-16 text-center border border-dashed border-white/10 rounded-2xl my-4">
+            <i data-lucide="search-x" class="w-10 h-10 text-slate-600 mx-auto mb-4"></i>
+            <p class="font-display font-semibold text-white">Tidak ada mobil yang cocok</p>
+            <p class="text-sm text-slate-500 mt-1 mb-6">Coba kata kunci atau tipe lain.</p>
+            <button
+                type="button"
+                onclick="resetFilters()"
+                class="px-5 py-2.5 bg-white text-ink-950 rounded-xl text-xs font-bold hover:bg-brand-300 transition-colors cursor-pointer"
+            >
+                Reset filter
+            </button>
+        </div>
+
+        <div class="mt-12 flex items-center justify-between">
+            <p class="text-xs text-slate-500">Menampilkan {{ min($cars->count(), 8) }} dari {{ $cars->count() }} unit tersedia</p>
+            <a href="{{ route('cars.index') }}" class="group inline-flex items-center gap-2 text-sm font-bold text-white">
+                <span class="border-b border-white/20 pb-0.5 group-hover:border-brand-300 transition-colors">Lihat seluruh armada</span>
+                <i data-lucide="arrow-right" class="h-4 w-4 text-brand-400 transition-transform duration-200 group-hover:translate-x-1"></i>
+            </a>
+        </div>
+    </div>
+</section>
+
+{{-- =========================================================================
+     KEUNGGULAN - List editorial dua kolom, bukan 4 kartu
+     ========================================================================= --}}
+<section id="keunggulan" class="border-t border-white/[0.06] scroll-mt-24">
+    <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-20 sm:py-28">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-10">
+            <div class="lg:col-span-4">
+                <p class="text-[11px] font-bold uppercase tracking-[0.25em] text-brand-300">Kenapa kami</p>
+                <h2 class="mt-4 font-display text-3xl sm:text-4xl font-semibold text-white tracking-tight leading-tight">
+                    Standar yang sama di setiap unit.
+                </h2>
+            </div>
+
+            <div class="lg:col-span-8">
+                <div class="divide-y divide-white/[0.07] border-t border-white/[0.07]">
+                    @foreach ([
+                        ['icon' => 'car', 'title' => 'Armada terawat & lengkap', 'desc' => 'Setiap unit melewati inspeksi berkala, servis terjadwal, dan dilengkapi dokumen legalitas yang valid.'],
+                        ['icon' => 'receipt-text', 'title' => 'Harga tanpa kejutan', 'desc' => 'Tarif harian, denda, dan ongkos antar dihitung transparan di depan — sebelum Anda booking.'],
+                        ['icon' => 'shield-check', 'title' => 'Perlindungan dua arah', 'desc' => 'Kondisi kendaraan dicatat dengan foto saat serah terima dan pengembalian, melindungi penyewa maupun pemilik.'],
+                        ['icon' => 'clock', 'title' => 'Respons cepat', 'desc' => 'Bukti pembayaran diverifikasi maksimal 1×24 jam. Butuh bantuan? Tim kami siap membantu.'],
+                    ] as $feat)
+                        <div class="group flex gap-6 py-7 transition-colors duration-300 hover:bg-white/[0.015] sm:px-4 -mx-4 rounded-xl">
+                            <div class="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/[0.08] bg-ink-800 text-brand-300 transition-colors duration-300 group-hover:border-brand-400/30 group-hover:bg-brand-500/10">
+                                <i data-lucide="{{ $feat['icon'] }}" class="h-5 w-5"></i>
+                            </div>
+                            <div>
+                                <h3 class="font-display text-base font-semibold text-white group-hover:text-brand-200 transition-colors">{{ $feat['title'] }}</h3>
+                                <p class="mt-1.5 text-sm leading-relaxed text-slate-400 max-w-xl">{{ $feat['desc'] }}</p>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+{{-- =========================================================================
+     TESTIMONI - Kutipan besar, minimal
+     ========================================================================= --}}
+@if ($testimonials->isNotEmpty())
+<section class="border-t border-white/[0.06]">
+    <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-20 sm:py-28">
+        <div class="mb-12 flex items-end justify-between">
+            <div>
+                <p class="text-[11px] font-bold uppercase tracking-[0.25em] text-brand-300">Testimoni</p>
+                <h2 class="mt-4 font-display text-3xl sm:text-4xl font-semibold text-white tracking-tight">
+                    Kata para penyewa.
+                </h2>
+            </div>
+            <div class="hidden sm:flex items-center gap-1.5 text-sm font-bold text-amber-300">
+                <i data-lucide="star" class="h-4 w-4 fill-amber-300"></i> 4.9 rata-rata
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-px bg-white/[0.06] border border-white/[0.06] rounded-2xl overflow-hidden">
+            @foreach ($testimonials->take(3) as $review)
+                <figure class="bg-ink-900 p-7 flex flex-col transition-colors duration-300 hover:bg-ink-850">
+                    <div class="flex gap-1 mb-5">
+                        @for ($i = 1; $i <= 5; $i++)
+                            <i data-lucide="star" class="h-3.5 w-3.5 {{ $i <= $review->rating ? 'fill-amber-300 text-amber-300' : 'text-slate-700' }}"></i>
+                        @endfor
+                    </div>
+                    <blockquote class="text-[15px] leading-relaxed text-slate-300 flex-grow">
+                        "{{ \Illuminate\Support\Str::limit($review->comment, 180) }}"
+                    </blockquote>
+                    <figcaption class="mt-6 flex items-center gap-3 border-t border-white/[0.06] pt-4">
+                        <div class="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-brand-500 to-brand-700 text-xs font-bold text-white">
+                            {{ strtoupper(substr($review->user->name ?? 'P', 0, 1)) }}
+                        </div>
+                        <div class="leading-tight">
+                            <div class="text-sm font-bold text-white">{{ $review->user->name ?? 'Pelanggan' }}</div>
+                            <div class="text-[11px] text-slate-500">{{ $review->car ? $review->car->brand . ' ' . $review->car->name : 'RentCar' }}</div>
+                        </div>
+                    </figcaption>
+                </figure>
+            @endforeach
+        </div>
+    </div>
+</section>
+@endif
+
+{{-- =========================================================================
+     TENTANG - Asimetris
+     ========================================================================= --}}
+<section id="tentang" class="border-t border-white/[0.06] scroll-mt-24">
+    <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-20 sm:py-28">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+            <div class="lg:col-span-5 relative">
+                <div class="absolute -inset-3 rounded-3xl border border-white/[0.06] pointer-events-none"></div>
+                <img
+                    src="{{ \App\Services\PublicStorageService::url('cars/xpander.jpg') }}"
+                    alt="Armada RentCar"
+                    class="relative w-full rounded-2xl object-cover h-[380px] border border-white/[0.08]"
+                >
+                <div class="absolute -bottom-5 -right-3 sm:-right-5 rounded-xl border border-white/10 bg-ink-900/95 px-5 py-3.5 backdrop-blur shadow-2xl shadow-black/50">
+                    <p class="font-display text-2xl font-bold text-white leading-none">Sejak 2019</p>
+                    <p class="mt-1 text-[11px] text-slate-400">Melayani perjalanan Anda</p>
+                </div>
+            </div>
+
+            <div class="lg:col-span-7 lg:pl-6">
+                <p class="text-[11px] font-bold uppercase tracking-[0.25em] text-brand-300">Tentang kami</p>
+                <h2 class="mt-4 font-display text-3xl sm:text-4xl font-semibold text-white tracking-tight leading-tight">
+                    Rental mobil yang dipikirkan seperti layanan, bukan sekadar transaksi.
+                </h2>
+                <p class="mt-5 text-[15px] leading-relaxed text-slate-400 max-w-xl">
+                    RentCar melayani penyewaan harian, mingguan, dan lepas kunci untuk individu maupun perusahaan. Setiap unit melewati inspeksi kelayakan berkala dan pembersihan menyeluruh sebelum diserahkan.
+                </p>
+                <p class="mt-4 text-[15px] leading-relaxed text-slate-400 max-w-xl">
+                    Yang membedakan kami: dokumentasi serah terima yang rapi, aturan denda yang disetujui di awal, dan tim yang benar-benar menjawab saat Anda butuh.
                 </p>
 
-                {{-- 3 Indikator Statistik --}}
-                <div class="grid grid-cols-3 gap-4 pt-4 border-t border-slate-100">
+                <div class="mt-8 flex items-center gap-10 border-t border-white/[0.07] pt-7">
                     <div>
-                        <div class="text-2xl sm:text-3xl font-black text-[#0f2557]">500+</div>
-                        <div class="text-xs text-slate-500 font-medium mt-0.5">Pelanggan Puas</div>
+                        <p class="font-display text-2xl font-semibold text-white">500+</p>
+                        <p class="mt-0.5 text-[11px] font-medium uppercase tracking-wider text-slate-500">Penyewa</p>
                     </div>
+                    <div class="h-8 w-px bg-white/[0.08]"></div>
                     <div>
-                        <div class="text-2xl sm:text-3xl font-black text-[#0f2557]">50+</div>
-                        <div class="text-xs text-slate-500 font-medium mt-0.5">Armada Mobil</div>
+                        <p class="font-display text-2xl font-semibold text-white">50+</p>
+                        <p class="mt-0.5 text-[11px] font-medium uppercase tracking-wider text-slate-500">Unit</p>
                     </div>
+                    <div class="h-8 w-px bg-white/[0.08]"></div>
                     <div>
-                        <div class="text-2xl sm:text-3xl font-black text-[#0f2557]">4.9★</div>
-                        <div class="text-xs text-slate-500 font-medium mt-0.5">Rating Layanan</div>
+                        <p class="font-display text-2xl font-semibold text-amber-300">4.9★</p>
+                        <p class="mt-0.5 text-[11px] font-medium uppercase tracking-wider text-slate-500">Rating</p>
                     </div>
                 </div>
             </div>
         </div>
     </div>
-
-
 </section>
 
 {{-- =========================================================================
-     5. BAGIAN KONTAK / CALL TO ACTION (CTA)
+     KONTAK / CTA
      ========================================================================= --}}
-<section id="kontak" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 scroll-mt-20">
-    <div class="bg-gradient-to-r from-[#0f2557] via-[#152544] to-[#1e3a8a] rounded-3xl p-8 sm:p-12 lg:p-14 text-white shadow-xl relative overflow-hidden">
-        {{-- Latar Belakang Lingkaran Cahaya --}}
-        <div class="absolute -right-20 -bottom-20 w-80 h-80 bg-blue-500/20 rounded-full blur-3xl pointer-events-none"></div>
+<section id="kontak" class="border-t border-white/[0.06] scroll-mt-24">
+    <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-20 sm:py-28">
+        <div class="relative overflow-hidden rounded-3xl border border-white/[0.08] bg-ink-900">
+            <div class="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(14,165,233,0.12),transparent_55%)]"></div>
 
-        <div class="relative z-10 max-w-3xl mx-auto text-center space-y-6">
-            <h2 class="text-2xl sm:text-4xl font-black tracking-tight leading-tight">
-                Siap Melakukan Perjalanan Bersama Kami?
-            </h2>
-            <p class="text-sm sm:text-base text-blue-200 leading-relaxed max-w-2xl mx-auto">
-                Temukan mobil impian Anda sekarang juga atau hubungi tim customer support kami yang siap membantu menjawab pertanyaan Anda kapan saja.
-            </p>
+            <div class="relative grid grid-cols-1 lg:grid-cols-2">
+                <div class="p-8 sm:p-14">
+                    <h2 class="font-display text-3xl sm:text-[2.75rem] font-semibold text-white tracking-tight leading-[1.1]">
+                        Siap berangkat?
+                    </h2>
+                    <p class="mt-5 max-w-md text-[15px] leading-relaxed text-slate-400">
+                        Booking bisa dilakukan kapan saja. Tim kami siap membantu memilih unit yang tepat untuk kebutuhan Anda.
+                    </p>
+                    <div class="mt-9 flex flex-col sm:flex-row gap-3">
+                        <a href="#katalog" class="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-7 py-3.5 text-sm font-bold text-ink-950 transition-colors duration-200 hover:bg-brand-300">
+                            Lihat armada
+                            <i data-lucide="arrow-right" class="h-4 w-4"></i>
+                        </a>
+                        <a href="https://wa.me/6281234567890" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-2 rounded-xl border border-white/15 px-7 py-3.5 text-sm font-bold text-white transition-colors duration-200 hover:border-emerald-400/50 hover:bg-emerald-500/10">
+                            <i data-lucide="message-circle" class="h-4 w-4 text-emerald-400"></i>
+                            WhatsApp CS
+                        </a>
+                    </div>
+                </div>
 
-            <div class="flex flex-col sm:flex-row items-center justify-center gap-4 pt-2">
-                {{-- Tombol Lihat Katalog --}}
-                <a
-                    href="#katalog"
-                    class="w-full sm:w-auto px-8 py-3.5 bg-white text-[#0f2557] hover:bg-slate-100 font-bold text-sm rounded-full shadow-lg hover:shadow transition-all flex items-center justify-center gap-2 cursor-pointer"
-                >
-                    <i data-lucide="car" class="w-4 h-4 text-blue-600"></i>
-                    <span>Lihat Daftar Mobil</span>
-                </a>
-
-                {{-- Tombol Kontak Telepon / WhatsApp --}}
-                <a
-                    href="https://wa.me/6281234567890"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="w-full sm:w-auto px-8 py-3.5 bg-blue-600/80 hover:bg-blue-600 text-white font-bold text-sm rounded-full border border-blue-400/40 shadow-lg hover:shadow transition-all flex items-center justify-center gap-2"
-                >
-                    <i data-lucide="message-circle" class="w-4 h-4"></i>
-                    <span>Hubungi CS (WhatsApp)</span>
-                </a>
+                <div class="border-t lg:border-t-0 lg:border-l border-white/[0.07] bg-ink-950/40 p-8 sm:p-14">
+                    <p class="text-[11px] font-bold uppercase tracking-[0.2em] text-slate-500 mb-6">Hubungi kami</p>
+                    <ul class="space-y-5">
+                        @foreach ([
+                            ['icon' => 'map-pin', 'label' => 'Kantor', 'value' => \App\Models\Setting::get('company_address')],
+                            ['icon' => 'phone', 'label' => 'Telepon', 'value' => \App\Models\Setting::get('company_phone')],
+                            ['icon' => 'mail', 'label' => 'Email', 'value' => \App\Models\Setting::get('company_email')],
+                            ['icon' => 'clock', 'label' => 'Operasional', 'value' => \App\Models\Setting::get('company_hours')],
+                        ] as $contact)
+                            <li class="flex items-start gap-4 group">
+                                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/[0.08] bg-ink-800 text-brand-300 transition-colors duration-200 group-hover:border-brand-400/30">
+                                    <i data-lucide="{{ $contact['icon'] }}" class="h-4 w-4"></i>
+                                </span>
+                                <span>
+                                    <span class="block text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500">{{ $contact['label'] }}</span>
+                                    <span class="mt-0.5 block text-sm font-medium text-slate-200">{{ $contact['value'] }}</span>
+                                </span>
+                            </li>
+                        @endforeach
+                    </ul>
+                </div>
             </div>
         </div>
     </div>
-
-
 </section>
 
 @endsection
@@ -407,15 +470,15 @@
     function setCategoryFilter(category, clickedButton) {
         currentCategory = category;
 
-        // Update tampilan tab
+        // Update tampilan tab: aktif = solid putih, nonaktif = transparan
         document.querySelectorAll('.category-tab').forEach(tab => {
-            tab.classList.remove('bg-blue-600', 'text-white', 'shadow-sm');
-            tab.classList.add('bg-white', 'text-slate-600', 'border', 'border-slate-200');
+            tab.classList.remove('bg-white', 'text-ink-950', 'shadow-sm');
+            tab.classList.add('text-slate-400', 'hover:text-white');
         });
 
         if (clickedButton) {
-            clickedButton.classList.remove('bg-white', 'text-slate-600', 'border', 'border-slate-200');
-            clickedButton.classList.add('bg-blue-600', 'text-white', 'shadow-sm');
+            clickedButton.classList.remove('text-slate-400', 'hover:text-white');
+            clickedButton.classList.add('bg-white', 'text-ink-950', 'shadow-sm');
         }
 
         // Sinkronkan ke dropdown jika ada

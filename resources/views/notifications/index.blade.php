@@ -1,36 +1,45 @@
 @extends('layouts.dashboard')
 
 @section('title', 'Notifikasi')
+@section('page-title', 'Notifikasi')
 
 @section('content')
 <div class="space-y-6">
-    <div class="flex items-center justify-between">
+    <div class="flex items-end justify-between gap-4">
         <div>
-            <h1 class="text-2xl font-bold text-slate-900">Notifikasi</h1>
-            <p class="text-sm text-slate-500">Pembaruan status booking, pembayaran, denda, dan ulasan.</p>
+            <p class="text-[11px] font-bold uppercase tracking-[0.22em] text-brand-300">Aktivitas</p>
+            <h1 class="mt-2 font-display text-3xl font-semibold text-white tracking-tight">Notifikasi</h1>
+            <p class="mt-2 text-sm text-slate-400">Pembaruan status booking, pembayaran, denda, dan ulasan.</p>
         </div>
         @if(auth()->user()->unreadNotifications->count() > 0)
             <form action="{{ route('notifications.read') }}" method="POST">
                 @csrf
-                <button type="submit" class="rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700">
+                <button type="submit" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold transition-colors">
                     Tandai Semua Dibaca
                 </button>
             </form>
         @endif
     </div>
 
-    <div class="space-y-3">
+    <div class="space-y-2.5">
         @forelse($notifications as $notification)
-            <a href="{{ $notification->data['url'] ?? '#' }}" class="block rounded-xl border p-4 transition {{ $notification->read_at ? 'border-slate-200 bg-white' : 'border-blue-200 bg-blue-50/60' }}">
-                <div class="flex items-center justify-between gap-2">
-                    <p class="font-bold text-slate-900 text-sm">{{ $notification->data['title'] ?? 'Notifikasi' }}</p>
-                    <span class="text-xs text-slate-400">{{ $notification->created_at->diffForHumans() }}</span>
+            <a href="{{ $notification->data['url'] ?? '#' }}" class="block rounded-2xl border p-4.5 px-5 py-4 transition-colors group
+                {{ $notification->read_at ? 'border-white/[0.07] bg-ink-850 hover:bg-white/[0.02]' : 'border-brand-500/25 bg-brand-500/[0.07] hover:bg-brand-500/[0.11]' }}">
+                <div class="flex items-center justify-between gap-3">
+                    <p class="font-display font-semibold text-sm {{ $notification->read_at ? 'text-slate-300' : 'text-white' }} group-hover:text-brand-200 transition-colors">
+                        {{ $notification->data['title'] ?? 'Notifikasi' }}
+                    </p>
+                    <span class="text-[11px] text-slate-500 shrink-0">{{ $notification->created_at->diffForHumans() }}</span>
                 </div>
-                <p class="mt-1 text-sm text-slate-600">{{ $notification->data['message'] ?? '' }}</p>
+                <p class="mt-1 text-sm {{ $notification->read_at ? 'text-slate-400' : 'text-slate-300' }}">{{ $notification->data['message'] ?? '' }}</p>
             </a>
         @empty
-            <div class="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
-                Belum ada notifikasi.
+            <div class="rounded-2xl border border-white/[0.07] bg-ink-850 p-10 text-center">
+                <div class="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-white/[0.08] bg-ink-800">
+                    <i data-lucide="bell-off" class="w-6 h-6 text-slate-500"></i>
+                </div>
+                <p class="font-display font-semibold text-white">Belum ada notifikasi</p>
+                <p class="mt-1 text-xs text-slate-500">Pembaruan akan muncul di sini.</p>
             </div>
         @endforelse
     </div>

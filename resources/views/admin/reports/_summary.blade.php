@@ -5,14 +5,14 @@
         ['Pendapatan Sewa (verified)', 'Rp ' . number_format($summary['rental_revenue'], 0, ',', '.')],
         ['Pendapatan Denda (lunas)', 'Rp ' . number_format($summary['fine_revenue'], 0, ',', '.')],
     ] as [$label, $value])
-        <div class="bg-white rounded-2xl border border-slate-100 p-4 shadow-sm">
-            <span class="block text-[11px] text-slate-400 uppercase font-bold">{{ $label }}</span>
-            <span class="block mt-1 text-lg font-black text-slate-900">{{ $value }}</span>
+        <div class="rounded-2xl border border-white/[0.07] bg-ink-850 p-4">
+            <span class="block text-[10px] text-slate-500 uppercase font-bold tracking-wider">{{ $label }}</span>
+            <span class="block mt-1.5 font-display text-lg font-semibold text-white">{{ $value }}</span>
         </div>
     @endforeach
-    <div class="col-span-2 lg:col-span-4 bg-[#0f2557] text-white rounded-2xl p-4 shadow-sm flex items-center justify-between">
-        <span class="text-xs uppercase font-bold tracking-wider">Total Pendapatan (sewa + denda)</span>
-        <span class="text-2xl font-black">Rp {{ number_format($summary['total_revenue'], 0, ',', '.') }}</span>
+    <div class="col-span-2 lg:col-span-4 rounded-2xl border border-brand-500/25 bg-brand-500/10 p-4 flex items-center justify-between">
+        <span class="text-[10px] uppercase font-bold tracking-[0.15em] text-brand-200">Total Pendapatan (sewa + denda)</span>
+        <span class="font-display text-2xl font-semibold text-white">Rp {{ number_format($summary['total_revenue'], 0, ',', '.') }}</span>
     </div>
 </div>
-<p class="mb-3 text-[11px] text-slate-400">Termasuk jasa sopir Rp {{ number_format($summary['driver_revenue'], 0, ',', '.') }} (sudah ada di dalam pendapatan sewa).</p>
+<p class="mb-3 text-[11px] text-slate-500">Termasuk jasa sopir Rp {{ number_format($summary['driver_revenue'], 0, ',', '.') }} (sudah ada di dalam pendapatan sewa).</p>

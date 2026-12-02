@@ -4,39 +4,43 @@
 @section('page-title', 'Pengembalian Mobil')
 
 @section('content')
-    <div class="mb-6">
-        <h1 class="text-2xl font-black text-slate-900 tracking-tight">Status Pengembalian Mobil</h1>
-        <p class="mt-1 text-sm text-slate-500">Pantau jadwal batas pengembalian, kondisi unit, dan denda keterlambatan (jika ada).</p>
+    <div class="mb-8">
+        <p class="text-[11px] font-bold uppercase tracking-[0.22em] text-brand-300">Operasional</p>
+        <h1 class="mt-2 font-display text-3xl font-semibold text-white tracking-tight">Pengembalian Mobil</h1>
+        <p class="mt-2 text-sm text-slate-400">Pantau batas pengembalian, kondisi unit, dan denda keterlambatan.</p>
     </div>
 
-    <div class="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+    <div class="overflow-hidden rounded-2xl border border-white/[0.07] bg-ink-850">
         @if ($bookings->isEmpty())
-            <div class="p-12 text-center">
-                <i data-lucide="car" class="w-10 h-10 mx-auto text-slate-300 mb-3"></i>
-                <p class="text-sm font-semibold text-slate-500">Belum ada mobil yang sedang disewa atau telah dikembalikan.</p>
+            <div class="px-6 py-16 text-center">
+                <div class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-white/[0.08] bg-ink-800">
+                    <i data-lucide="car" class="w-6 h-6 text-slate-500"></i>
+                </div>
+                <p class="font-display font-semibold text-white">Belum ada pengembalian</p>
+                <p class="mt-1 text-xs text-slate-500">Data muncul setelah Anda menyewa mobil.</p>
             </div>
         @else
-            <div class="divide-y divide-slate-100">
+            <div class="divide-y divide-white/[0.05]">
                 @foreach ($bookings as $booking)
-                    <div class="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div class="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-colors hover:bg-white/[0.02]">
                         <div class="flex items-center gap-4">
-                            <img src="{{ $booking->car->image_url }}" alt="{{ $booking->car->name }}" class="w-16 h-12 rounded-xl object-cover bg-slate-100 shrink-0">
+                            <img src="{{ $booking->car->image_url }}" alt="{{ $booking->car->name }}" class="w-16 h-12 rounded-xl object-cover bg-ink-800 border border-white/[0.06] shrink-0">
                             <div>
-                                <p class="text-sm font-bold text-slate-900">{{ $booking->car->brand }} {{ $booking->car->name }} ({{ $booking->car->plate_number }})</p>
-                                <p class="text-xs text-slate-500">Batas Kembali: <strong>{{ $booking->end_date->format('d M Y') }}</strong></p>
-                                @if ($booking->carReturn)
-                                    <p class="text-xs text-slate-600 mt-1">{{ $booking->carReturn->condition_description }}</p>
+                                <p class="text-sm font-display font-semibold text-white">{{ $booking->car->brand }} {{ $booking->car->name }} <span class="text-slate-500 font-mono text-xs">({{ $booking->car->plate_number }})</span></p>
+                                <p class="text-xs text-slate-500 mt-0.5">Batas Kembali: <strong class="text-slate-300">{{ $booking->end_date->format('d M Y') }}</strong></p>
+                                @if ($booking->carReturn && $booking->carReturn->condition_description)
+                                    <p class="text-xs text-slate-400 mt-1">{{ $booking->carReturn->condition_description }}</p>
                                 @endif
                             </div>
                         </div>
                         <div class="text-right shrink-0">
                             @if ($booking->carReturn && $booking->carReturn->return_status === 'completed')
-                                <span class="text-[10px] font-bold uppercase px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800">Sudah Dikembalikan</span>
-                                <p class="text-xs font-bold mt-1 {{ $booking->carReturn->late_fee > 0 ? 'text-rose-600' : 'text-slate-600' }}">
+                                <span class="text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full border bg-emerald-400/10 text-emerald-300 border-emerald-400/20">Sudah Dikembalikan</span>
+                                <p class="text-xs font-bold mt-1.5 {{ $booking->carReturn->late_fee > 0 ? 'text-rose-300' : 'text-slate-400' }}">
                                     Denda: Rp {{ number_format($booking->carReturn->late_fee, 0, ',', '.') }}
                                 </p>
                             @else
-                                <span class="text-[10px] font-bold uppercase px-2.5 py-1 rounded-full bg-indigo-100 text-indigo-800">Sedang Disewa</span>
+                                <span class="text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full border bg-indigo-400/10 text-indigo-300 border-indigo-400/20">Sedang Disewa</span>
                             @endif
                         </div>
                     </div>

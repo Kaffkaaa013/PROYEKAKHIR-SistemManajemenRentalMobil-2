@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Car;
 use App\Models\CarCategory;
+use App\Models\Review;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -25,6 +26,13 @@ class HomepageController extends Controller
             ->orderBy('id', 'asc')
             ->get();
 
-        return view('homepage', compact('cars', 'categories'));
+        // Ulasan pelanggan terbaru yang tampil untuk section testimoni
+        $testimonials = Review::with(['user', 'car'])
+            ->where('is_visible', true)
+            ->latest()
+            ->take(6)
+            ->get();
+
+        return view('homepage', compact('cars', 'categories', 'testimonials'));
     }
 }

@@ -7,10 +7,10 @@
 
     <title>@yield('title', 'RentCar - Rental Mobil Mudah & Nyaman')</title>
 
-    {{-- Google Fonts: Inter --}}
+    {{-- Google Fonts: Inter (body) + Space Grotesk (display/headings) --}}
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
 
     {{-- Tailwind CSS CDN (Fallback yang menjamin tampilan tetap rapi di semua environment) --}}
     <script src="https://cdn.tailwindcss.com"></script>
@@ -20,19 +20,23 @@
                 extend: {
                     fontFamily: {
                         sans: ['Inter', 'system-ui', 'sans-serif'],
+                        display: ['"Space Grotesk"', 'Inter', 'system-ui', 'sans-serif'],
                     },
                     colors: {
-                        navy: {
-                            800: '#152544',
-                            900: '#0f1f3d',
-                            950: '#0a1428',
+                        ink: {
+                            950: '#070B14',
+                            900: '#0B0F1A',
+                            850: '#101623',
+                            800: '#151C2E',
+                            700: '#1E2740',
+                            600: '#2A3554',
                         },
                         brand: {
-                            50: '#f0f5ff',
-                            100: '#e5edff',
-                            500: '#2563eb',
-                            600: '#1d4ed8',
-                            700: '#1e40af',
+                            300: '#7DD3FC',
+                            400: '#38BDF8',
+                            500: '#0EA5E9',
+                            600: '#0284C7',
+                            700: '#0369A1',
                         }
                     }
                 }
@@ -52,11 +56,22 @@
         body {
             font-family: 'Inter', system-ui, -apple-system, sans-serif;
         }
+        h1, h2, h3.font-display, .font-display {
+            font-family: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+        }
+        ::selection {
+            background: rgba(14, 165, 233, 0.35);
+        }
+        input[type="date"]::-webkit-calendar-picker-indicator {
+            filter: invert(0.7);
+            cursor: pointer;
+        }
+        @include('components.dark-theme')
     </style>
 
     @stack('styles')
 </head>
-<body class="font-sans antialiased bg-[#F8FAFC] text-slate-800 flex flex-col min-h-screen">
+<body class="font-sans antialiased bg-ink-950 text-slate-200 flex flex-col min-h-screen">
     {{-- Navbar --}}
     @include('components.navbar')
 

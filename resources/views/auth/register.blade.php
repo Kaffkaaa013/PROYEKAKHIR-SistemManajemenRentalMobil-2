@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="h-full bg-slate-50">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}" class="h-full bg-ink-950">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,10 +7,10 @@
 
     <title>Daftar Akun Baru - RentCar Rental Mobil</title>
 
-    {{-- Google Fonts: Inter --}}
+    {{-- Google Fonts: Inter + Space Grotesk --}}
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
 
     {{-- Tailwind CSS CDN --}}
     <script src="https://cdn.tailwindcss.com"></script>
@@ -20,12 +20,23 @@
                 extend: {
                     fontFamily: {
                         sans: ['Inter', 'system-ui', 'sans-serif'],
+                        display: ['"Space Grotesk"', 'Inter', 'system-ui', 'sans-serif'],
                     },
                     colors: {
-                        navy: {
-                            800: '#152544',
-                            900: '#0f1f3d',
-                            950: '#0a1428',
+                        ink: {
+                            950: '#070B14',
+                            900: '#0B0F1A',
+                            850: '#101623',
+                            800: '#151C2E',
+                            700: '#1E2740',
+                            600: '#2A3554',
+                        },
+                        brand: {
+                            300: '#7DD3FC',
+                            400: '#38BDF8',
+                            500: '#0EA5E9',
+                            600: '#0284C7',
+                            700: '#0369A1',
                         }
                     }
                 }
@@ -38,24 +49,32 @@
 
     <style>
         body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+        .font-display { font-family: 'Space Grotesk', 'Inter', system-ui, sans-serif; }
+        input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(0.7); cursor: pointer; }
+        @include('components.dark-theme')
     </style>
 </head>
-<body class="min-h-full flex flex-col justify-center py-10 sm:px-6 lg:px-8 bg-slate-50">
-    <div class="sm:mx-auto sm:w-full sm:max-w-xl px-4">
+<body class="min-h-full flex flex-col justify-center py-10 sm:px-6 lg:px-8 bg-ink-950 relative overflow-hidden">
+    {{-- Glow dekoratif --}}
+    <div class="absolute inset-0 pointer-events-none">
+        <div class="absolute -top-40 left-1/4 w-[480px] h-[480px] bg-brand-500/15 rounded-full blur-[120px]"></div>
+        <div class="absolute -bottom-32 -right-24 w-[380px] h-[380px] bg-brand-400/10 rounded-full blur-[100px]"></div>
+    </div>
+    <div class="sm:mx-auto sm:w-full sm:max-w-xl px-4 relative z-10">
         {{-- Logo Brand --}}
         <a href="{{ route('homepage') }}" class="flex items-center justify-center gap-2.5 mb-2 group">
-            <div class="w-11 h-11 rounded-2xl bg-blue-600 flex items-center justify-center text-white shadow-md shadow-blue-500/20 group-hover:scale-105 transition-transform">
+            <div class="w-11 h-11 rounded-2xl bg-brand-500 flex items-center justify-center text-white group-hover:bg-brand-400 transition-colors">
                 <i data-lucide="car" class="w-6 h-6"></i>
             </div>
-            <span class="text-3xl font-black text-[#0f2557] tracking-tight">Rent<span class="text-blue-600">Car</span></span>
+            <span class="text-3xl font-display font-semibold text-white tracking-tight">Rent<span class="text-brand-400">Car</span></span>
         </a>
 
-        <h2 class="mt-4 text-center text-2xl font-black text-slate-900 tracking-tight">
+        <h2 class="mt-4 text-center font-display text-2xl font-bold text-white tracking-tight">
             Buat Akun Customer Baru
         </h2>
         <p class="mt-1 text-center text-sm text-slate-500">
             Sudah memiliki akun?
-            <a href="{{ route('login') }}" class="font-semibold text-blue-600 hover:text-blue-500 hover:underline">
+            <a href="{{ route('login') }}" class="font-semibold text-brand-300 hover:text-brand-200 transition-colors">
                 Masuk di sini
             </a>
         </p>
@@ -63,11 +82,11 @@
 
     <div class="mt-8 sm:mx-auto sm:w-full sm:max-w-xl px-4">
         {{-- Card Form Register --}}
-        <div class="bg-white py-8 px-6 sm:px-10 shadow-xl shadow-slate-200/60 rounded-3xl border border-slate-100">
+        <div class="bg-ink-850 py-8 px-6 sm:px-10 rounded-3xl border border-white/[0.08]">
             {{-- Alert Error Global jika ada --}}
             @if ($errors->any())
-                <div class="mb-6 p-4 rounded-2xl bg-rose-50 border border-rose-200/80 text-rose-700 text-sm flex items-start gap-3">
-                    <i data-lucide="alert-circle" class="w-5 h-5 shrink-0 mt-0.5 text-rose-600"></i>
+                <div class="mb-6 p-4 rounded-2xl bg-rose-400/10 border border-rose-400/20 text-rose-200 text-sm flex items-start gap-3">
+                    <i data-lucide="alert-circle" class="w-5 h-5 shrink-0 mt-0.5 text-rose-400"></i>
                     <div>
                         <strong class="font-semibold block mb-0.5">Pendaftaran belum berhasil</strong>
                         <ul class="list-disc list-inside space-y-0.5 text-xs">
@@ -84,7 +103,7 @@
 
                 {{-- Input Nama Lengkap --}}
                 <div>
-                    <label for="name" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                    <label for="name" class="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1.5">
                         Nama Lengkap <span class="text-rose-500">*</span>
                     </label>
                     <div class="relative">
@@ -98,11 +117,11 @@
                             value="{{ old('name') }}"
                             required
                             placeholder="Contoh: Budi Santoso"
-                            class="block w-full pl-10 pr-3.5 py-2.5 border @error('name') border-rose-300 bg-rose-50/20 @else border-slate-200 @enderror rounded-xl text-sm placeholder-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 transition-all font-medium"
+                            class="block w-full pl-10 pr-3.5 py-2.5 border @error('name') border-rose-300 bg-rose-400/10 @else border-white/10 @enderror rounded-xl text-sm placeholder-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 transition-all font-medium"
                         >
                     </div>
                     @error('name')
-                        <p class="mt-1 text-xs text-rose-600 font-medium">{{ $message }}</p>
+                        <p class="mt-1 text-xs text-rose-400 font-medium">{{ $message }}</p>
                     @enderror
                 </div>
 
@@ -110,7 +129,7 @@
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     {{-- Input Email --}}
                     <div>
-                        <label for="email" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                        <label for="email" class="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1.5">
                             Alamat Email <span class="text-rose-500">*</span>
                         </label>
                         <div class="relative">
@@ -124,17 +143,17 @@
                                 value="{{ old('email') }}"
                                 required
                                 placeholder="nama@email.com"
-                                class="block w-full pl-10 pr-3.5 py-2.5 border @error('email') border-rose-300 bg-rose-50/20 @else border-slate-200 @enderror rounded-xl text-sm placeholder-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 transition-all font-medium"
+                                class="block w-full pl-10 pr-3.5 py-2.5 border @error('email') border-rose-300 bg-rose-400/10 @else border-white/10 @enderror rounded-xl text-sm placeholder-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 transition-all font-medium"
                             >
                         </div>
                         @error('email')
-                            <p class="mt-1 text-xs text-rose-600 font-medium">{{ $message }}</p>
+                            <p class="mt-1 text-xs text-rose-400 font-medium">{{ $message }}</p>
                         @enderror
                     </div>
 
                     {{-- Input Nomor Telepon/WhatsApp --}}
                     <div>
-                        <label for="phone" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                        <label for="phone" class="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1.5">
                             No. Telepon / WhatsApp <span class="text-rose-500">*</span>
                         </label>
                         <div class="relative">
@@ -148,18 +167,18 @@
                                 value="{{ old('phone') }}"
                                 required
                                 placeholder="081234567890"
-                                class="block w-full pl-10 pr-3.5 py-2.5 border @error('phone') border-rose-300 bg-rose-50/20 @else border-slate-200 @enderror rounded-xl text-sm placeholder-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 transition-all font-medium"
+                                class="block w-full pl-10 pr-3.5 py-2.5 border @error('phone') border-rose-300 bg-rose-400/10 @else border-white/10 @enderror rounded-xl text-sm placeholder-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 transition-all font-medium"
                             >
                         </div>
                         @error('phone')
-                            <p class="mt-1 text-xs text-rose-600 font-medium">{{ $message }}</p>
+                            <p class="mt-1 text-xs text-rose-400 font-medium">{{ $message }}</p>
                         @enderror
                     </div>
                 </div>
 
                 {{-- Input Alamat --}}
                 <div>
-                    <label for="address" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                    <label for="address" class="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1.5">
                         Alamat Domisili <span class="text-slate-400 font-normal lowercase">(opsional)</span>
                     </label>
                     <div class="relative">
@@ -171,7 +190,7 @@
                             id="address"
                             rows="2"
                             placeholder="Jl. Merdeka No. 123, Sleman, Yogyakarta"
-                            class="block w-full pl-10 pr-3.5 py-2.5 border border-slate-200 rounded-xl text-sm placeholder-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 transition-all font-medium resize-none"
+                            class="block w-full pl-10 pr-3.5 py-2.5 border border-white/10 rounded-xl text-sm placeholder-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 transition-all font-medium resize-none"
                         >{{ old('address') }}</textarea>
                     </div>
                 </div>
@@ -180,7 +199,7 @@
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     {{-- Input Password --}}
                     <div>
-                        <label for="password" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                        <label for="password" class="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1.5">
                             Password <span class="text-rose-500">*</span>
                         </label>
                         <div class="relative">
@@ -193,7 +212,7 @@
                                 id="password"
                                 required
                                 placeholder="Minimal 6 karakter"
-                                class="block w-full pl-10 pr-10 py-2.5 border @error('password') border-rose-300 bg-rose-50/20 @else border-slate-200 @enderror rounded-xl text-sm placeholder-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 transition-all font-medium"
+                                class="block w-full pl-10 pr-10 py-2.5 border @error('password') border-rose-300 bg-rose-400/10 @else border-white/10 @enderror rounded-xl text-sm placeholder-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 transition-all font-medium"
                             >
                             <button
                                 type="button"
@@ -205,13 +224,13 @@
                             </button>
                         </div>
                         @error('password')
-                            <p class="mt-1 text-xs text-rose-600 font-medium">{{ $message }}</p>
+                            <p class="mt-1 text-xs text-rose-400 font-medium">{{ $message }}</p>
                         @enderror
                     </div>
 
                     {{-- Konfirmasi Password --}}
                     <div>
-                        <label for="password_confirmation" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                        <label for="password_confirmation" class="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1.5">
                             Ulangi Password <span class="text-rose-500">*</span>
                         </label>
                         <div class="relative">
@@ -224,7 +243,7 @@
                                 id="password_confirmation"
                                 required
                                 placeholder="Ulangi password di atas"
-                                class="block w-full pl-10 pr-10 py-2.5 border border-slate-200 rounded-xl text-sm placeholder-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 transition-all font-medium"
+                                class="block w-full pl-10 pr-10 py-2.5 border border-white/10 rounded-xl text-sm placeholder-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 transition-all font-medium"
                             >
                             <button
                                 type="button"
@@ -241,7 +260,7 @@
                 {{-- Ketentuan Layanan --}}
                 <div class="pt-2">
                     <p class="text-xs text-slate-500 leading-relaxed">
-                        Dengan mendaftar, Anda menyetujui <span class="text-blue-600 font-medium">Ketentuan Layanan</span> dan <span class="text-blue-600 font-medium">Kebijakan Privasi</span> penyewaan mobil RentCar.
+                        Dengan mendaftar, Anda menyetujui <span class="text-brand-300 font-medium">Ketentuan Layanan</span> dan <span class="text-brand-300 font-medium">Kebijakan Privasi</span> penyewaan mobil RentCar.
                     </p>
                 </div>
 
@@ -249,7 +268,7 @@
                 <div class="pt-2">
                     <button
                         type="submit"
-                        class="w-full py-3.5 px-4 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-bold text-sm rounded-xl shadow-lg shadow-blue-600/20 hover:shadow-xl transition-all flex items-center justify-center gap-2 cursor-pointer"
+                        class="w-full py-3.5 px-4 bg-white hover:bg-brand-300 active:scale-[0.99] text-ink-950 font-bold text-sm rounded-xl transition-colors flex items-center justify-center gap-2 cursor-pointer"
                     >
                         <i data-lucide="user-plus" class="w-4 h-4"></i>
                         <span>Daftar Akun Sekarang</span>
@@ -260,7 +279,7 @@
 
         {{-- Kembali ke Beranda --}}
         <div class="mt-6 text-center">
-            <a href="{{ route('homepage') }}" class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-blue-600 transition-colors">
+            <a href="{{ route('homepage') }}" class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-brand-300 transition-colors">
                 <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
                 <span>Kembali ke Halaman Utama</span>
             </a>
