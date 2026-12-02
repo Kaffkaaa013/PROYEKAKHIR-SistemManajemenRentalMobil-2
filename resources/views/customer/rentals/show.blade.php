@@ -31,7 +31,9 @@
                     <div class="flex-1 space-y-2">
                         <div class="flex items-center justify-between">
                             <span class="text-xs font-bold text-blue-600 uppercase">{{ $booking->car->category->name ?? 'Mobil' }}</span>
-                            <span class="text-[11px] font-bold uppercase px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700">{{ $booking->booking_status }}</span>
+                            <span class="text-[11px] font-bold uppercase px-2.5 py-0.5 rounded-full {{ $booking->booking_status === 'cancelled' ? 'bg-rose-100 text-rose-700' : 'bg-slate-100 text-slate-700' }}">
+                                {{ $booking->booking_status }}
+                            </span>
                         </div>
                         <h2 class="text-xl font-black text-slate-900">{{ $booking->car->brand }} {{ $booking->car->name }}</h2>
                         <p class="text-xs text-slate-500">Plat: <strong class="font-mono">{{ $booking->car->plate_number }}</strong> &middot; {{ ucfirst($booking->car->transmission) }} &middot; {{ $booking->car->seats }} Kursi</p>
@@ -105,7 +107,10 @@
 
             {{-- Info Pengembalian jika ada --}}
             @if ($booking->carReturn)
-                @php $ret = $booking->carReturn; @endphp
+                @php
+                    $ret = $booking->carReturn;
+                    $cleanRetCondition = trim(str_replace('[PERMINTAAN_PEMBATALAN]', '', (string) $ret->condition_description));
+                @endphp
                 <div class="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm">
                     <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider mb-3">Informasi Pengembalian</h3>
                     <div class="grid grid-cols-2 sm:grid-cols-3 gap-4 text-xs">
@@ -143,7 +148,7 @@
                     @if ($ret->catatan_kerusakan)
                         <p class="mt-3 text-xs text-rose-700"><strong>Keterangan Kerusakan:</strong> {{ $ret->catatan_kerusakan }}</p>
                     @endif
-                    <p class="mt-3 text-xs text-slate-600"><strong>Kondisi:</strong> {{ $ret->condition_description }}</p>
+                    <p class="mt-3 text-xs text-slate-600"><strong>Kondisi:</strong> {{ $cleanRetCondition }}</p>
 
                     @if ($ret->hasOutstandingFine())
                         <a href="{{ route('customer.fines.index') }}" class="mt-4 inline-flex items-center gap-1.5 px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-xl">
@@ -153,7 +158,7 @@
                 </div>
             @endif
 
-            {{-- Permintaan Pengembalian Mobil (Hanya muncul selama status booking ongoing & belum diselesaikan Admin) --}}
+            {{-- Permintaan Pengembalian & Pembatalan Mobil (Hanya muncul selama status booking ongoing & belum diselesaikan Admin) --}}
             @if ($booking->booking_status === 'ongoing' && ($booking->carReturn?->return_status ?? 'pending') !== 'completed')
                 @php
                     $returnData = $booking->carReturn;
@@ -208,6 +213,11 @@
                             @enderror
                         </div>
 
+                        {{-- Teks peringatan merah tepat di atas tombol (muncul pada klik pertama tombol Permintaan Pembatalan) --}}
+                        <p id="cancel-warning-text" class="hidden text-xs font-bold text-rose-600">
+                            Uang yang digunakan untuk booking tidak akan kembali (klik sekali lagi untuk pembatalan)
+                        </p>
+
                         <div class="flex flex-wrap items-center gap-3">
                             <button type="submit" name="action" value="update_note"
                                 class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition-colors cursor-pointer">
@@ -220,8 +230,24 @@
                                 <i data-lucide="send" class="w-3.5 h-3.5"></i>
                                 <span>Permintaan Pengembalian</span>
                             </button>
+
+                            {{-- Tombol Permintaan Pembatalan (hilang otomatis jika sudah melewati batas sewa) --}}
+                            @if (now()->lte($booking->end_date))
+                                <button type="button" id="btn-request-cancel"
+                                    onclick="handleCancelRequestClick()"
+                                    class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm transition-colors cursor-pointer">
+                                    <i data-lucide="x-circle" class="w-3.5 h-3.5"></i>
+                                    <span>Permintaan Pembatalan</span>
+                                </button>
+                            @endif
                         </div>
                     </form>
+                </div>
+            @elseif ($booking->booking_status === 'cancelled' && str_contains((string) ($booking->carReturn?->condition_description ?? ''), '[PERMINTAAN_PEMBATALAN]'))
+                <div class="bg-white rounded-2xl border border-rose-200 p-6 shadow-sm">
+                    <p class="text-xs font-bold text-rose-600">
+                        *Booking ini telah dibatalkan atas permintaan Anda (uang yang digunakan untuk booking tidak kembali).
+                    </p>
                 </div>
             @endif
 
@@ -327,4 +353,32 @@
             @endif
         </div>
     </div>
+
+    {{-- Form tersembunyi & skrip klik dua kali untuk Permintaan Pembatalan --}}
+    @if ($booking->booking_status === 'ongoing' && now()->lte($booking->end_date))
+        <form id="form-request-cancel" action="{{ route('customer.rentals.request-cancel', $booking) }}" method="POST" class="hidden">
+            @csrf
+        </form>
+
+        <script>
+            let cancelWarningShown = false;
+
+            function handleCancelRequestClick() {
+                const warningEl = document.getElementById('cancel-warning-text');
+                const cancelForm = document.getElementById('form-request-cancel');
+
+                if (!cancelWarningShown) {
+                    if (warningEl) {
+                        warningEl.classList.remove('hidden');
+                    }
+                    cancelWarningShown = true;
+                    return;
+                }
+
+                if (cancelForm) {
+                    cancelForm.submit();
+                }
+            }
+        </script>
+    @endif
 @endsection

@@ -87,6 +87,15 @@ class RentalController extends Controller
      */
     public function store(Request $request): RedirectResponse
     {
+        // Kosongkan input pengantaran jika metode pengambilan yang dipilih adalah Di Kantor
+        if ($request->input('pickup_type') === 'office') {
+            $request->merge([
+                'delivery_area' => null,
+                'delivery_zone_id' => null,
+                'delivery_address' => null,
+            ]);
+        }
+
         $validated = $request->validate([
             'car_id' => ['required', Rule::exists('cars', 'id')->whereNull('deleted_at')],
             'start_date' => ['required', 'date', 'after_or_equal:' . now()->subMinutes(5)->toDateTimeString()],
@@ -94,7 +103,11 @@ class RentalController extends Controller
             'service_type' => ['required', 'in:self_drive,with_driver'],
             'pickup_type' => ['required', 'in:office,delivery'],
             'delivery_area' => ['nullable', 'required_if:pickup_type,delivery', 'in:' . DeliveryFeeService::AREA_JABODETABEK . ',' . DeliveryFeeService::AREA_OUTSIDE],
-            'delivery_zone_id' => ['nullable', 'required_if:delivery_area,' . DeliveryFeeService::AREA_JABODETABEK, Rule::exists('delivery_zones', 'id')->where('is_active', true)],
+            'delivery_zone_id' => [
+                'nullable',
+                Rule::requiredIf(fn () => $request->input('pickup_type') === 'delivery' && $request->input('delivery_area') === DeliveryFeeService::AREA_JABODETABEK),
+                Rule::exists('delivery_zones', 'id')->where('is_active', true),
+            ],
             'delivery_address' => ['nullable', 'required_if:pickup_type,delivery', 'string', 'max:500'],
             'payment_method' => ['required', 'in:Transfer Bank,E-Wallet,Tunai'],
             'proof_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
@@ -108,6 +121,7 @@ class RentalController extends Controller
             'service_type.required' => 'Pilih layanan sewa: Lepas Kunci atau Dengan Sopir.',
             'pickup_type.required' => 'Pilih metode pengambilan: Di Kantor atau Diantar ke Lokasi.',
             'delivery_area.required_if' => 'Pilih area pengantaran: Dalam atau Luar Jabodetabek.',
+            'delivery_zone_id.required' => 'Pilih wilayah pengantaran di Jabodetabek.',
             'delivery_zone_id.required_if' => 'Pilih wilayah pengantaran di Jabodetabek.',
             'delivery_address.required_if' => 'Alamat pengantaran wajib diisi.',
             'payment_method.required' => 'Metode pembayaran wajib dipilih.',
@@ -321,6 +335,84 @@ class RentalController extends Controller
             : 'Permintaan pengembalian mobil berhasil dikirim dan menunggu pengecekan Admin/Petugas.';
 
         return back()->with('success', $message);
+    }
+
+    /**
+     * Batalkan booking yang sedang ongoing atas permintaan customer (sebelum batas waktu sewa berakhir).
+     * Status booking berubah menjadi cancelled dan uang booking tidak dikembalikan.
+     */
+    public function requestCancel(Request $request, Booking $booking): RedirectResponse
+    {
+        if ($booking->user_id !== $request->user()->id) {
+            abort(403, 'Anda tidak memiliki akses ke booking ini.');
+        }
+
+        if ($booking->booking_status !== 'ongoing' || ($booking->carReturn && $booking->carReturn->return_status === 'completed')) {
+            return back()->with('error', 'Status booking ini tidak dapat dibatalkan.');
+        }
+
+        if (now()->gt($booking->end_date)) {
+            return back()->with('error', 'Batas waktu sewa telah berakhir, pembatalan tidak dapat dilakukan.');
+        }
+
+        DB::transaction(function () use ($booking) {
+            $lockedBooking = Booking::whereKey($booking->id)->lockForUpdate()->first();
+
+            if (! $lockedBooking || $lockedBooking->booking_status !== 'ongoing') {
+                return;
+            }
+
+            // 1. Ubah status booking dari ongoing menjadi cancelled
+            $lockedBooking->update([
+                'booking_status' => 'cancelled',
+            ]);
+
+            // 2. Kembalikan status mobil menjadi available agar bisa disewa kembali
+            if ($lockedBooking->car && $lockedBooking->car->status === 'rented') {
+                $lockedBooking->car->update([
+                    'status' => 'available',
+                ]);
+            }
+
+            // 3. Simpan penanda pembatalan oleh customer pada carReturn
+            $existingReturn = $lockedBooking->carReturn;
+            $currentCondition = $existingReturn ? trim((string) $existingReturn->condition_description) : '';
+
+            if (! str_contains($currentCondition, '[PERMINTAAN_PEMBATALAN]')) {
+                $updatedCondition = $currentCondition !== ''
+                    ? '[PERMINTAAN_PEMBATALAN] ' . $currentCondition
+                    : '[PERMINTAAN_PEMBATALAN] Customer membatalkan sewa (uang booking tidak dikembalikan).';
+
+                $lockedBooking->carReturn()->updateOrCreate(
+                    ['booking_id' => $lockedBooking->id],
+                    [
+                        'condition_description' => $updatedCondition,
+                        'return_status'         => $existingReturn->return_status ?? 'pending',
+                        'late_days'             => $existingReturn->late_days ?? 0,
+                        'late_fee'              => $existingReturn->late_fee ?? 0,
+                        'denda_kerusakan'       => $existingReturn->denda_kerusakan ?? 0,
+                        'total_fine'            => $existingReturn->total_fine ?? 0,
+                    ]
+                );
+            }
+        });
+
+        $booking->refresh()->loadMissing(['user', 'car']);
+        $customerName = $booking->borrower_name ?? $booking->user->name ?? 'Customer';
+        $carName = trim(($booking->car->brand ?? '') . ' ' . ($booking->car->name ?? ''));
+
+        // 4. Kirim notifikasi ke semua Admin dan Petugas
+        User::whereIn('role', [User::ROLE_ADMIN, User::ROLE_STAFF])
+            ->each(function ($staff) use ($booking, $customerName, $carName) {
+                $staff->notify(new BookingStatusNotification(
+                    'Booking Dibatalkan Customer',
+                    "Booking #{$booking->id} ({$carName}) oleh {$customerName} telah dibatalkan (status: cancelled).",
+                    route('admin.rentals.show', $booking->id, false),
+                    'warning'
+                ));
+            });
+
+        return back()->with('success', 'Booking berhasil dibatalkan. Status pesanan kini menjadi Cancelled dan uang booking tidak dikembalikan.');
     }
 
     /**

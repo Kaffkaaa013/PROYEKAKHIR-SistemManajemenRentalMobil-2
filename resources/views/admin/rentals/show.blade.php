@@ -49,7 +49,9 @@
             <div class="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm space-y-4">
                 <div class="flex items-center justify-between border-b border-slate-100 pb-3">
                     <h2 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Informasi Sewa</h2>
-                    <span class="text-xs font-bold uppercase px-3 py-1 rounded-full bg-slate-100 text-slate-800">{{ $booking->booking_status }}</span>
+                    <span class="text-xs font-bold uppercase px-3 py-1 rounded-full {{ $booking->booking_status === 'cancelled' ? 'bg-rose-100 text-rose-700' : 'bg-slate-100 text-slate-800' }}">
+                        {{ $booking->booking_status }}
+                    </span>
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
@@ -226,17 +228,47 @@
                     </form>
                 </div>
             @elseif ($booking->carReturn)
-                <div class="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm">
+                @php
+                    $rawReturnCondition = trim((string) $booking->carReturn->condition_description);
+                    $isCancelledByCustomer = $booking->booking_status === 'cancelled'
+                        && str_contains($rawReturnCondition, '[PERMINTAAN_PEMBATALAN]');
+                    $cleanReturnCondition = trim(str_replace(
+                        [
+                            '[PERMINTAAN_PEMBATALAN] Customer membatalkan sewa (uang booking tidak dikembalikan).',
+                            '[PERMINTAAN_PEMBATALAN] Customer mengajukan permintaan pembatalan sewa.',
+                            '[PERMINTAAN_PEMBATALAN]',
+                        ],
+                        '',
+                        $rawReturnCondition
+                    ));
+                @endphp
+
+                <div class="bg-white rounded-2xl border {{ $isCancelledByCustomer ? 'border-rose-200' : 'border-slate-100' }} p-6 shadow-sm">
                     <div class="flex items-center justify-between mb-3">
-                        <h2 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Catatan Pengembalian</h2>
-                        <span class="text-[11px] font-bold uppercase px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700">
-                            Selesai (Terkunci)
-                        </span>
+                        <h2 class="text-sm font-bold text-slate-800 uppercase tracking-wider">
+                            {{ $isCancelledByCustomer ? 'Status Pembatalan Sewa' : 'Catatan Pengembalian' }}
+                        </h2>
+                        @if ($isCancelledByCustomer)
+                            <span class="text-[11px] font-bold uppercase px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700">
+                                Dibatalkan (Cancelled)
+                            </span>
+                        @else
+                            <span class="text-[11px] font-bold uppercase px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700">
+                                Selesai (Terkunci)
+                            </span>
+                        @endif
                     </div>
+
+                    @if ($isCancelledByCustomer)
+                        <p class="text-xs font-bold text-rose-600 mb-3">
+                            *Booking dibatalkan oleh customer saat masa sewa berjalan (uang yang digunakan untuk booking tidak kembali).
+                        </p>
+                    @endif
+
                     <div class="grid grid-cols-2 sm:grid-cols-3 gap-4 text-xs mb-3">
                         <div>
                             <span class="text-slate-400 block">Status</span>
-                            <span class="font-bold uppercase">{{ $booking->carReturn->return_status }}</span>
+                            <span class="font-bold uppercase">{{ $booking->booking_status === 'cancelled' ? 'CANCELLED' : $booking->carReturn->return_status }}</span>
                         </div>
                         <div>
                             <span class="text-slate-400 block">Kembali Aktual</span>
@@ -250,7 +282,7 @@
                         </div>
                         <div>
                             <span class="text-slate-400 block">Denda Kerusakan</span>
-                            <span class="font-bold">Rp {{ number_format($booking->carReturn->denda_kerusakan, 0, ',', '.') }}</span>
+                            <span class="font-bold">Rp {{ number_format($booking->carReturn->denda_kerusakan ?? 0, 0, ',', '.') }}</span>
                         </div>
                         <div>
                             <span class="text-slate-400 block">Total Denda</span>
@@ -267,9 +299,11 @@
                     @if ($booking->carReturn->catatan_kerusakan)
                         <p class="text-xs text-rose-700 pb-2"><strong>Keterangan Kerusakan:</strong> {{ $booking->carReturn->catatan_kerusakan }}</p>
                     @endif
-                    <p class="text-xs text-slate-600 pt-3 border-t border-slate-100">
-                        <strong class="text-slate-800">Kondisi Mobil Saat Kembali:</strong> {{ $booking->carReturn->condition_description }}
-                    </p>
+                    @if ($cleanReturnCondition !== '')
+                        <p class="text-xs text-slate-600 pt-3 border-t border-slate-100">
+                            <strong class="text-slate-800">{{ $isCancelledByCustomer ? 'Catatan:' : 'Kondisi Mobil Saat Kembali:' }}</strong> {{ $cleanReturnCondition }}
+                        </p>
+                    @endif
                 </div>
             @endif
         </div>

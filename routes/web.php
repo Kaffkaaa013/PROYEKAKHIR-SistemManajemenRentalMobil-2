@@ -147,8 +147,8 @@ Route::middleware(['auth', 'role:customer'])->prefix('customer')->name('customer
     Route::post('/rentals', [CustomerRentalController::class, 'store'])->name('rentals.store');
     Route::get('/rentals/{booking}', [CustomerRentalController::class, 'show'])->name('rentals.show');
     Route::get('/rentals/{booking}/invoice', [CustomerRentalController::class, 'invoice'])->name('rentals.invoice');
-    Route::post('/rentals/{booking}/request-return', [App\Http\Controllers\Customer\RentalController::class, 'requestReturn'])
-    ->name('rentals.request-return');
+    Route::post('/rentals/{booking}/request-return', [CustomerRentalController::class, 'requestReturn'])->name('rentals.request-return');
+    Route::post('/rentals/{booking}/request-cancel', [CustomerRentalController::class, 'requestCancel'])->name('rentals.request-cancel');
     Route::post('/rentals/{booking}/cancel', [CustomerRentalController::class, 'cancel'])->name('rentals.cancel');
     Route::post('/bookings/{booking}/cancel', [CustomerRentalController::class, 'cancel'])->name('bookings.cancel');
 
