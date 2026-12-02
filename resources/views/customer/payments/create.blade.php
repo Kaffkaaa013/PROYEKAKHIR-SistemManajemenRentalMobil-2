@@ -6,12 +6,11 @@
 @section('content')
 <div class="max-w-2xl mx-auto">
     <div class="mb-8">
-        <p class="text-[11px] font-bold uppercase tracking-[0.22em] text-brand-300">Pembayaran</p>
-        <h1 class="mt-2 font-display text-3xl font-semibold text-white tracking-tight">Pembayaran Sewa #{{ $booking->id }}</h1>
-        <p class="mt-2 text-sm text-slate-400">Transfer sesuai nominal tagihan lalu unggah bukti pembayaran.</p>
+        <h1 class=" font-display text-2xl font-semibold text-white tracking-tight">Pembayaran Sewa #{{ $booking->id }}</h1>
+        <p class="mt-1 text-sm text-slate-400">Transfer sesuai nominal tagihan lalu unggah bukti pembayaran.</p>
     </div>
 
-    <div class="rounded-2xl border border-white/[0.07] bg-ink-850 overflow-hidden">
+    <div class="rounded-xl border border-white/[0.07] bg-ink-850 overflow-hidden">
         <div class="px-6 py-5 border-b border-white/[0.07]">
             <h2 class="font-display text-base font-semibold text-white">Detail Tagihan</h2>
         </div>

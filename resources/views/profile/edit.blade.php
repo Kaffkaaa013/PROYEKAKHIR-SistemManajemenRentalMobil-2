@@ -5,14 +5,13 @@
 
 @section('content')
     <div class="mb-8">
-        <p class="text-[11px] font-bold uppercase tracking-[0.22em] text-brand-300">Akun</p>
-        <h1 class="mt-2 font-display text-3xl font-semibold text-white tracking-tight">Pengaturan Akun</h1>
-        <p class="mt-2 text-sm text-slate-400">Perbarui informasi kontak, alamat, dan keamanan password akun Anda.</p>
+        <h1 class=" font-display text-2xl font-semibold text-white tracking-tight">Pengaturan Akun</h1>
+        <p class="mt-1 text-sm text-slate-400">Perbarui informasi kontak, alamat, dan keamanan password akun Anda.</p>
     </div>
 
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {{-- Card Edit Profil --}}
-        <div class="rounded-2xl border border-white/[0.07] bg-ink-850 p-6">
+        <div class="rounded-xl border border-white/[0.07] bg-ink-850 p-6">
             <h2 class="text-xs font-bold text-white uppercase tracking-[0.18em] mb-5 flex items-center gap-2">
                 <i data-lucide="user-cog" class="w-4 h-4 text-brand-300"></i>
                 Informasi Profil
@@ -56,7 +55,7 @@
         </div>
 
         {{-- Card Ganti Password --}}
-        <div class="rounded-2xl border border-white/[0.07] bg-ink-850 p-6">
+        <div class="rounded-xl border border-white/[0.07] bg-ink-850 p-6">
             <h2 class="text-xs font-bold text-white uppercase tracking-[0.18em] mb-5 flex items-center gap-2">
                 <i data-lucide="key-round" class="w-4 h-4 text-amber-300"></i>
                 Ganti Password

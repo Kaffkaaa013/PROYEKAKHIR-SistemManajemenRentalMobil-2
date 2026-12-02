@@ -6,9 +6,8 @@
 @section('content')
     <div class="mb-8 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-5">
         <div>
-            <p class="text-[11px] font-bold uppercase tracking-[0.22em] text-brand-300">Armada</p>
-            <h1 class="mt-2 font-display text-3xl font-semibold text-white tracking-tight">Laporan Mobil Bermasalah</h1>
-            <p class="mt-2 text-sm text-slate-400">Laporan dari Petugas. Mobil terlapor berstatus Maintenance sampai diselesaikan.</p>
+            <h1 class=" font-display text-2xl font-semibold text-white tracking-tight">Laporan Mobil Bermasalah</h1>
+            <p class="mt-1 text-sm text-slate-400">Laporan dari Petugas. Mobil terlapor berstatus Maintenance sampai diselesaikan.</p>
         </div>
         <div class="flex gap-2 text-xs font-bold">
             @foreach (['open' => 'Terbuka', 'resolved' => 'Selesai', 'all' => 'Semua'] as $key => $label)
@@ -20,7 +19,7 @@
 
     <div class="space-y-3">
         @forelse ($reports as $r)
-            <div class="rounded-2xl border {{ $r->status === 'open' ? 'border-amber-400/20' : 'border-white/[0.07]' }} bg-ink-850 p-5">
+            <div class="rounded-xl border {{ $r->status === 'open' ? 'border-amber-400/20' : 'border-white/[0.07]' }} bg-ink-850 p-5">
                 <div class="flex flex-wrap items-start justify-between gap-3">
                     <div>
                         <p class="text-sm font-display font-semibold text-white">{{ $r->car->brand }} {{ $r->car->name }} <span class="font-mono text-xs text-slate-500">{{ $r->car->plate_number }}</span></p>
@@ -41,7 +40,7 @@
                 @endif
             </div>
         @empty
-            <div class="rounded-2xl border border-white/[0.07] bg-ink-850 p-10 text-center text-sm text-slate-500">Tidak ada laporan.</div>
+            <div class="rounded-xl border border-white/[0.07] bg-ink-850 p-10 text-center text-sm text-slate-500">Tidak ada laporan.</div>
         @endforelse
     </div>
     <div class="mt-5">{{ $reports->links() }}</div>

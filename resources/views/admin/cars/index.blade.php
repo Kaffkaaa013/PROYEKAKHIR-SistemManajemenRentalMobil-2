@@ -6,9 +6,8 @@
 @section('content')
     <div class="mb-8 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-5">
         <div>
-            <p class="text-[11px] font-bold uppercase tracking-[0.22em] text-brand-300">Armada</p>
-            <h1 class="mt-2 font-display text-3xl font-semibold text-white tracking-tight">Kelola Mobil</h1>
-            <p class="mt-2 text-sm text-slate-400">Tambah, perbarui spesifikasi, harga sewa, atau status ketersediaan mobil.</p>
+            <h1 class=" font-display text-2xl font-semibold text-white tracking-tight">Kelola Mobil</h1>
+            <p class="mt-1 text-sm text-slate-400">Tambah, perbarui spesifikasi, harga sewa, atau status ketersediaan mobil.</p>
         </div>
         <a href="{{ route('admin.cars.create') }}" class="inline-flex items-center gap-2 px-5 py-2.5 bg-white text-ink-950 text-xs font-bold rounded-xl hover:bg-brand-300 transition-colors">
             <i data-lucide="plus" class="w-3.5 h-3.5"></i>
@@ -16,7 +15,7 @@
         </a>
     </div>
 
-    <div class="overflow-hidden rounded-2xl border border-white/[0.07] bg-ink-850">
+    <div class="overflow-hidden rounded-xl border border-white/[0.07] bg-ink-850">
         <div class="overflow-x-auto">
             <table class="w-full text-left">
                 <thead>

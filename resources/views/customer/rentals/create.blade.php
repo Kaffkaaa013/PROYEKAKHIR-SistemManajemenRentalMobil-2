@@ -5,13 +5,12 @@
 
 @section('content')
     <div class="mb-8">
-        <p class="text-[11px] font-bold uppercase tracking-[0.22em] text-brand-300">Transaksi</p>
-        <h1 class="mt-2 font-display text-3xl font-semibold text-white tracking-tight">Pemesanan Mobil</h1>
-        <p class="mt-2 text-sm text-slate-400">Pilih unit, tentukan jadwal, lalu pilih layanan. Sistem mengecek ketersediaan otomatis.</p>
+        <h1 class=" font-display text-2xl font-semibold text-white tracking-tight">Pemesanan Mobil</h1>
+        <p class="mt-1 text-sm text-slate-400">Pilih unit, tentukan jadwal, lalu pilih layanan. Sistem mengecek ketersediaan otomatis.</p>
     </div>
 
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div class="lg:col-span-2 rounded-2xl border border-white/[0.07] bg-ink-850 p-6">
+        <div class="lg:col-span-2 rounded-xl border border-white/[0.07] bg-ink-850 p-6">
             @if ($errors->any())
                 <div class="mb-5 p-4 rounded-xl bg-rose-400/10 border border-rose-400/20 text-rose-200 text-xs">
                     <strong class="font-bold block mb-1">Periksa kembali data Anda:</strong>
@@ -247,7 +246,7 @@
         </div>
 
         {{-- Ringkasan Estimasi --}}
-        <div class="rounded-2xl border border-white/[0.07] bg-ink-850 p-6 h-fit">
+        <div class="rounded-xl border border-white/[0.07] bg-ink-850 p-6 h-fit">
             <h2 class="text-xs font-bold text-white uppercase tracking-[0.18em] mb-5">Ringkasan Biaya</h2>
             <div class="space-y-3 text-sm border-b border-white/[0.07] pb-4">
                 <div class="flex justify-between gap-3">

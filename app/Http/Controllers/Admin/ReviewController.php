@@ -1,0 +1,53 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\AdminActivityLog;
+use App\Models\Review;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\View\View;
+
+class ReviewController extends Controller
+{
+    /**
+     * Daftar seluruh ulasan untuk moderasi admin/petugas.
+     */
+    public function index(Request $request): View
+    {
+        $visibility = $request->query('visibility', 'all');
+        $rating = $request->query('rating');
+
+        $reviews = Review::with(['user', 'car', 'booking'])
+            ->when($visibility === 'visible', fn ($q) => $q->where('is_visible', true))
+            ->when($visibility === 'hidden', fn ($q) => $q->where('is_visible', false))
+            ->when($rating !== null && $rating !== '', fn ($q) => $q->where('rating', (int) $rating))
+            ->latestFirst()
+            ->paginate(15)
+            ->withQueryString();
+
+        $stats = [
+            'total' => Review::count(),
+            'visible' => Review::where('is_visible', true)->count(),
+            'hidden' => Review::where('is_visible', false)->count(),
+            'avg' => Review::where('is_visible', true)->avg('rating'),
+        ];
+
+        return view('admin.reviews.index', compact('reviews', 'stats', 'visibility', 'rating'));
+    }
+
+    /**
+     * Toggle visibilitas ulasan (tampil/sembunyi di publik).
+     */
+    public function toggleVisibility(Review $review): RedirectResponse
+    {
+        $review->update(['is_visible' => ! $review->is_visible]);
+
+        $statusLabel = $review->is_visible ? 'ditampilkan' : 'disembunyikan';
+
+        AdminActivityLog::log('review.visibility', $review, "Ulasan #{$review->id} {$statusLabel}.");
+
+        return back()->with('success', "Ulasan berhasil {$statusLabel}.");
+    }
+}

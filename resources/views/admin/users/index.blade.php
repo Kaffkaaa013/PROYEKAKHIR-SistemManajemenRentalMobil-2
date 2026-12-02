@@ -6,9 +6,8 @@
 @section('content')
     <div class="mb-8 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-5">
         <div>
-            <p class="text-[11px] font-bold uppercase tracking-[0.22em] text-brand-300">Pengguna</p>
-            <h1 class="mt-2 font-display text-3xl font-semibold text-white tracking-tight">Manajemen Akun</h1>
-            <p class="mt-2 text-sm text-slate-400">Kelola akun admin, petugas, dan customer.</p>
+            <h1 class=" font-display text-2xl font-semibold text-white tracking-tight">Manajemen Akun</h1>
+            <p class="mt-1 text-sm text-slate-400">Kelola akun admin, petugas, dan customer.</p>
         </div>
         <a href="{{ route('admin.users.create') }}" class="px-5 py-2.5 bg-white text-ink-950 text-xs font-bold rounded-xl hover:bg-brand-300 transition-colors w-fit">+ Tambah Akun</a>
     </div>
@@ -24,7 +23,7 @@
         <button class="px-4 py-2 bg-brand-600 text-white text-xs font-bold rounded-xl hover:bg-brand-500 transition-colors cursor-pointer">Filter</button>
     </form>
 
-    <div class="rounded-2xl border border-white/[0.07] bg-ink-850 overflow-x-auto">
+    <div class="rounded-xl border border-white/[0.07] bg-ink-850 overflow-x-auto">
         <table class="w-full text-xs">
             <thead class="border-b border-white/[0.07] text-[10px] uppercase text-slate-500 font-bold tracking-[0.15em]">
                 <tr>

@@ -84,6 +84,7 @@
                 ],
                 'Administrasi' => [
                     ['admin.users.index', 'Pengguna', ['admin.users.*'], 'users'],
+                    ['admin.reviews.index', 'Ulasan', ['admin.reviews.*'], 'star'],
                     ['admin.reports.index', 'Laporan', ['admin.reports.*'], 'bar-chart-3'],
                     ['admin.activity-logs.index', 'Log Aktivitas', ['admin.activity-logs.*'], 'history'],
                     ['admin.settings.edit', 'Pengaturan', ['admin.settings.*'], 'settings'],

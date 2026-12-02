@@ -6,12 +6,11 @@
 @section('content')
 <div class="space-y-6">
     <div class="mb-2">
-        <p class="text-[11px] font-bold uppercase tracking-[0.22em] text-brand-300">Armada</p>
-        <h1 class="mt-2 font-display text-3xl font-semibold text-white tracking-tight">Manajemen Driver</h1>
-        <p class="mt-2 text-sm text-slate-400">Kelola data sopir, nomor SIM, dan status penugasan.</p>
+        <h1 class=" font-display text-2xl font-semibold text-white tracking-tight">Manajemen Driver</h1>
+        <p class="mt-1 text-sm text-slate-400">Kelola data sopir, nomor SIM, dan status penugasan.</p>
     </div>
 
-    <div class="rounded-2xl border border-white/[0.07] bg-ink-850 p-6">
+    <div class="rounded-xl border border-white/[0.07] bg-ink-850 p-6">
         <h2 class="text-xs font-bold text-white uppercase tracking-[0.18em] mb-4">Tambah Driver Baru</h2>
         <form action="{{ route('admin.drivers.store') }}" method="POST" class="grid grid-cols-1 gap-3 md:grid-cols-4">
             @csrf
@@ -48,7 +47,7 @@
         </form>
     </div>
 
-    <div class="overflow-hidden rounded-2xl border border-white/[0.07] bg-ink-850">
+    <div class="overflow-hidden rounded-xl border border-white/[0.07] bg-ink-850">
         <div class="overflow-x-auto">
             <table class="w-full text-left text-sm">
                 <thead class="border-b border-white/[0.07] text-[10px] uppercase text-slate-500 font-bold tracking-[0.15em]">

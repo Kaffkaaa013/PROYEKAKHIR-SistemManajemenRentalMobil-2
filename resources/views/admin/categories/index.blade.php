@@ -5,14 +5,13 @@
 
 @section('content')
     <div class="mb-8">
-        <p class="text-[11px] font-bold uppercase tracking-[0.22em] text-brand-300">Armada</p>
-        <h1 class="mt-2 font-display text-3xl font-semibold text-white tracking-tight">Kategori Mobil</h1>
-        <p class="mt-2 text-sm text-slate-400">Tambah, edit, atau hapus kategori armada rental mobil.</p>
+        <h1 class=" font-display text-2xl font-semibold text-white tracking-tight">Kategori Mobil</h1>
+        <p class="mt-1 text-sm text-slate-400">Tambah, edit, atau hapus kategori armada rental mobil.</p>
     </div>
 
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {{-- Form Tambah Kategori --}}
-        <div class="rounded-2xl border border-white/[0.07] bg-ink-850 p-6 h-fit">
+        <div class="rounded-xl border border-white/[0.07] bg-ink-850 p-6 h-fit">
             <h2 class="text-xs font-bold text-white uppercase tracking-[0.18em] mb-4">Tambah Kategori</h2>
             <form action="{{ route('admin.categories.store') }}" method="POST" class="space-y-4">
                 @csrf
@@ -34,7 +33,7 @@
         </div>
 
         {{-- Daftar Kategori --}}
-        <div class="lg:col-span-2 rounded-2xl border border-white/[0.07] bg-ink-850 overflow-hidden">
+        <div class="lg:col-span-2 rounded-xl border border-white/[0.07] bg-ink-850 overflow-hidden">
             <div class="px-6 py-4 border-b border-white/[0.07]">
                 <h2 class="text-xs font-bold text-white uppercase tracking-[0.18em]">Daftar Kategori ({{ $categories->count() }})</h2>
             </div>

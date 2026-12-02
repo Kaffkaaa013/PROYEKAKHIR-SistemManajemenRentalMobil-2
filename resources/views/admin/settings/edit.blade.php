@@ -5,9 +5,8 @@
 
 @section('content')
     <div class="mb-8">
-        <p class="text-[11px] font-bold uppercase tracking-[0.22em] text-brand-300">Konfigurasi</p>
-        <h1 class="mt-2 font-display text-3xl font-semibold text-white tracking-tight">Pengaturan Sistem</h1>
-        <p class="mt-2 text-sm text-slate-400">Atur tenggat pembayaran, tarif sopir, ongkos antar, profil perusahaan, serta info rekening & QRIS.</p>
+        <h1 class=" font-display text-2xl font-semibold text-white tracking-tight">Pengaturan Sistem</h1>
+        <p class="mt-1 text-sm text-slate-400">Atur tenggat pembayaran, tarif sopir, ongkos antar, profil perusahaan, serta info rekening & QRIS.</p>
     </div>
 
     @if ($errors->any())
@@ -22,7 +21,7 @@
     <form action="{{ route('admin.settings.update') }}" method="POST" enctype="multipart/form-data" class="space-y-6 max-w-3xl">
         @csrf @method('PUT')
 
-        <div class="rounded-2xl border border-white/[0.07] bg-ink-850 p-6 space-y-4">
+        <div class="rounded-xl border border-white/[0.07] bg-ink-850 p-6 space-y-4">
             <h2 class="text-xs font-bold text-white uppercase tracking-[0.18em]">Pembayaran & Layanan</h2>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
@@ -41,7 +40,7 @@
             </div>
         </div>
 
-        <div class="rounded-2xl border border-white/[0.07] bg-ink-850 p-6 space-y-4">
+        <div class="rounded-xl border border-white/[0.07] bg-ink-850 p-6 space-y-4">
             <h2 class="text-xs font-bold text-white uppercase tracking-[0.18em]">Denda Keterlambatan</h2>
             <div class="max-w-xs">
                 <label class="block text-xs font-bold text-slate-300 mb-1.5">Tarif Cadangan per Hari (Rp) *</label>
@@ -50,7 +49,7 @@
             <p class="text-[11px] text-slate-500">Tarif denda sebenarnya ditetapkan per mobil di menu Mobil. Angka ini hanya dipakai jika sebuah mobil belum punya tarif. Denda dihitung per hari (dibulatkan ke atas per 24 jam).</p>
         </div>
 
-        <div class="rounded-2xl border border-white/[0.07] bg-ink-850 p-6 space-y-4">
+        <div class="rounded-xl border border-white/[0.07] bg-ink-850 p-6 space-y-4">
             <h2 class="text-xs font-bold text-white uppercase tracking-[0.18em]">Ongkos Antar</h2>
             <p class="text-[11px] text-slate-500">Tarif Jabodetabek otomatis per wilayah. Nominal selalu dihitung ulang di server.</p>
             <div class="overflow-x-auto">
@@ -92,7 +91,7 @@
             </div>
         </div>
 
-        <div class="rounded-2xl border border-white/[0.07] bg-ink-850 p-6 space-y-4">
+        <div class="rounded-xl border border-white/[0.07] bg-ink-850 p-6 space-y-4">
             <h2 class="text-xs font-bold text-white uppercase tracking-[0.18em]">Profil Perusahaan</h2>
             <p class="text-[11px] text-slate-500">Tampil di footer, form sewa (alamat kantor / titik penjemputan), dan halaman customer.</p>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -109,7 +108,7 @@
             </div>
         </div>
 
-        <div class="rounded-2xl border border-white/[0.07] bg-ink-850 p-6 space-y-4">
+        <div class="rounded-xl border border-white/[0.07] bg-ink-850 p-6 space-y-4">
             <h2 class="text-xs font-bold text-white uppercase tracking-[0.18em]">Info Rekening & QRIS</h2>
             <div>
                 <label class="block text-xs font-bold text-slate-300 mb-1.5">Info Rekening (satu rekening per baris)</label>

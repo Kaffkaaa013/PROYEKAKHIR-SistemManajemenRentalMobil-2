@@ -591,16 +591,4 @@ class RentalController extends Controller
 
         return back()->with('success', 'Jadwal booking berhasil diubah.');
     }
-
-    /**
-     * Toggle visibilitas ulasan customer (moderasi admin/staff).
-     */
-    public function toggleReviewVisibility(\App\Models\Review $review): RedirectResponse
-    {
-        $review->update(['is_visible' => ! $review->is_visible]);
-
-        $statusLabel = $review->is_visible ? 'ditampilkan' : 'disembunyikan';
-
-        return back()->with('success', "Ulasan berhasil {$statusLabel}.");
-    }
 }

@@ -7,9 +7,8 @@
 <div class="space-y-6">
     <div class="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
         <div>
-            <p class="text-[11px] font-bold uppercase tracking-[0.22em] text-brand-300">Audit</p>
-            <h1 class="mt-2 font-display text-3xl font-semibold text-white tracking-tight">Log Aktivitas</h1>
-            <p class="mt-2 text-sm text-slate-400">Riwayat aksi penting oleh admin dan petugas.</p>
+            <h1 class=" font-display text-2xl font-semibold text-white tracking-tight">Log Aktivitas</h1>
+            <p class="mt-1 text-sm text-slate-400">Riwayat aksi penting oleh admin dan petugas.</p>
         </div>
         <form action="{{ route('admin.activity-logs.index') }}" method="GET" class="flex items-center gap-2">
             <input type="date" name="date" value="{{ $date ?? '' }}" class="rounded-xl bg-ink-800 border border-white/10 px-3 py-2 text-sm text-slate-200 focus:border-brand-400 focus:outline-none">
@@ -20,7 +19,7 @@
         </form>
     </div>
 
-    <div class="overflow-hidden rounded-2xl border border-white/[0.07] bg-ink-850">
+    <div class="overflow-hidden rounded-xl border border-white/[0.07] bg-ink-850">
         <div class="overflow-x-auto">
             <table class="w-full text-left text-sm">
                 <thead class="border-b border-white/[0.07] text-[10px] uppercase text-slate-500 font-bold tracking-[0.15em]">

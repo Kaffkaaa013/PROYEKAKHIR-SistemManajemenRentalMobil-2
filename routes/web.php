@@ -8,6 +8,7 @@ use App\Http\Controllers\Admin\FineController as AdminFineController;
 use App\Http\Controllers\Admin\PaymentController as AdminPaymentController;
 use App\Http\Controllers\Admin\RentalController as AdminRentalController;
 use App\Http\Controllers\Admin\ReportController as AdminReportController;
+use App\Http\Controllers\Admin\ReviewController as AdminReviewController;
 use App\Http\Controllers\Admin\SettingController as AdminSettingController;
 use App\Http\Controllers\Admin\UserController as AdminUserController;
 use App\Http\Controllers\AuthController;
@@ -131,7 +132,8 @@ Route::middleware(['auth', 'role:admin,staff'])->prefix('admin')->name('admin.')
     Route::post('/fines/{carReturn}/reject', [AdminFineController::class, 'reject'])->name('fines.reject');
 
     // Moderasi Ulasan
-    Route::patch('/reviews/{review}/toggle-visibility', [AdminRentalController::class, 'toggleReviewVisibility'])->name('reviews.toggle-visibility');
+    Route::get('/reviews', [AdminReviewController::class, 'index'])->name('reviews.index');
+    Route::patch('/reviews/{review}/toggle-visibility', [AdminReviewController::class, 'toggleVisibility'])->name('reviews.toggle-visibility');
 });
 
 // Dashboard Petugas

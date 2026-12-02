@@ -8,12 +8,11 @@
         <a href="{{ route('customer.rentals.show', $booking) }}" class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-400 hover:text-brand-300 transition-colors mb-3">
             <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Kembali ke Detail Booking
         </a>
-        <p class="text-[11px] font-bold uppercase tracking-[0.22em] text-brand-300">Ulasan</p>
-        <h1 class="mt-2 font-display text-3xl font-semibold text-white tracking-tight">{{ $booking->car->brand }} {{ $booking->car->name }}</h1>
-        <p class="mt-2 text-sm text-slate-400">Booking #{{ $booking->id }} · {{ $booking->start_date->format('d M Y') }} – {{ $booking->end_date->format('d M Y') }}</p>
+        <h1 class=" font-display text-2xl font-semibold text-white tracking-tight">{{ $booking->car->brand }} {{ $booking->car->name }}</h1>
+        <p class="mt-1 text-sm text-slate-400">Booking #{{ $booking->id }} · {{ $booking->start_date->format('d M Y') }} – {{ $booking->end_date->format('d M Y') }}</p>
     </div>
 
-    <div class="rounded-2xl border border-white/[0.07] bg-ink-850 p-6 max-w-xl">
+    <div class="rounded-xl border border-white/[0.07] bg-ink-850 p-6 max-w-xl">
         @if ($errors->any())
             <div class="mb-5 p-4 rounded-xl bg-rose-400/10 border border-rose-400/20 text-rose-200 text-xs">
                 <ul class="list-disc list-inside space-y-0.5">

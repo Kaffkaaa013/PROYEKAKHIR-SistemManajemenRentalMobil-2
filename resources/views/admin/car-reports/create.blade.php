@@ -5,13 +5,12 @@
 
 @section('content')
     <div class="mb-8">
-        <p class="text-[11px] font-bold uppercase tracking-[0.22em] text-brand-300">Armada</p>
-        <h1 class="mt-2 font-display text-3xl font-semibold text-white tracking-tight">Lapor Mobil Bermasalah</h1>
-        <p class="mt-2 text-sm text-slate-400">Mobil otomatis berstatus <strong class="text-amber-300">Maintenance</strong> dan tidak tampil di halaman Customer.</p>
+        <h1 class=" font-display text-2xl font-semibold text-white tracking-tight">Lapor Mobil Bermasalah</h1>
+        <p class="mt-1 text-sm text-slate-400">Mobil otomatis berstatus <strong class="text-amber-300">Maintenance</strong> dan tidak tampil di halaman Customer.</p>
     </div>
 
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div class="lg:col-span-2 rounded-2xl border border-white/[0.07] bg-ink-850 p-6">
+        <div class="lg:col-span-2 rounded-xl border border-white/[0.07] bg-ink-850 p-6">
             @if ($errors->any())
                 <div class="mb-5 p-4 rounded-xl bg-rose-400/10 border border-rose-400/20 text-rose-200 text-xs">
                     <ul class="list-disc list-inside space-y-0.5">@foreach ($errors->all() as $error) <li>{{ $error }}</li> @endforeach</ul>
@@ -51,7 +50,7 @@
             </form>
         </div>
 
-        <div class="rounded-2xl border border-white/[0.07] bg-ink-850 p-6 h-fit">
+        <div class="rounded-xl border border-white/[0.07] bg-ink-850 p-6 h-fit">
             <h2 class="text-xs font-bold text-white uppercase tracking-[0.18em] mb-4">Laporan Saya</h2>
             @forelse ($myReports as $r)
                 <div class="py-2.5 border-b border-white/[0.05] last:border-0 text-xs">
