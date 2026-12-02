@@ -109,7 +109,11 @@
             @if ($booking->carReturn)
                 @php
                     $ret = $booking->carReturn;
-                    $cleanRetCondition = trim(str_replace('[PERMINTAAN_PEMBATALAN]', '', (string) $ret->condition_description));
+                    $cleanRetCondition = trim(str_replace([
+                        '[PERMINTAAN_PEMBATALAN] Customer mengajukan permintaan pembatalan sewa (uang booking tidak dikembalikan).',
+                        '[PERMINTAAN_PEMBATALAN] Customer membatalkan sewa (uang booking tidak dikembalikan).',
+                        '[PERMINTAAN_PEMBATALAN]',
+                    ], '', (string) $ret->condition_description));
                 @endphp
                 <div class="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm">
                     <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wider mb-3">Informasi Pengembalian</h3>
@@ -148,7 +152,9 @@
                     @if ($ret->catatan_kerusakan)
                         <p class="mt-3 text-xs text-rose-700"><strong>Keterangan Kerusakan:</strong> {{ $ret->catatan_kerusakan }}</p>
                     @endif
-                    <p class="mt-3 text-xs text-slate-600"><strong>Kondisi:</strong> {{ $cleanRetCondition }}</p>
+                    @if ($cleanRetCondition !== '')
+                        <p class="mt-3 text-xs text-slate-600"><strong>Kondisi:</strong> {{ $cleanRetCondition }}</p>
+                    @endif
 
                     @if ($ret->hasOutstandingFine())
                         <a href="{{ route('customer.fines.index') }}" class="mt-4 inline-flex items-center gap-1.5 px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-xl">
@@ -167,8 +173,14 @@
                         'Mobil masih dalam masa sewa (ongoing).',
                     ];
                     $rawCondition = $returnData ? trim((string) $returnData->condition_description) : '';
-                    $customerNote = ($rawCondition !== '' && !in_array($rawCondition, $defaultTemplates, true))
-                        ? $rawCondition
+                    $hasCancelRequest = str_contains($rawCondition, '[PERMINTAAN_PEMBATALAN]');
+                    $cleanRawCondition = trim(str_replace([
+                        '[PERMINTAAN_PEMBATALAN] Customer mengajukan permintaan pembatalan sewa (uang booking tidak dikembalikan).',
+                        '[PERMINTAAN_PEMBATALAN] Customer membatalkan sewa (uang booking tidak dikembalikan).',
+                        '[PERMINTAAN_PEMBATALAN]',
+                    ], '', $rawCondition));
+                    $customerNote = ($cleanRawCondition !== '' && !in_array($cleanRawCondition, $defaultTemplates, true))
+                        ? $cleanRawCondition
                         : '';
                     $hasSubmittedNote = $customerNote !== '';
                 @endphp
@@ -213,10 +225,16 @@
                             @enderror
                         </div>
 
-                        {{-- Teks peringatan merah tepat di atas tombol (muncul pada klik pertama tombol Permintaan Pembatalan) --}}
-                        <p id="cancel-warning-text" class="hidden text-xs font-bold text-rose-600">
-                            Uang yang digunakan untuk booking tidak akan kembali (klik sekali lagi untuk pembatalan)
-                        </p>
+                        {{-- Teks peringatan merah tepat di atas tombol --}}
+                        @if ($hasCancelRequest)
+                            <p class="text-xs font-bold text-rose-600">
+                                *Permintaan pembatalan booking telah dikirim ke Admin dan Petugas (uang yang digunakan untuk booking tidak kembali).
+                            </p>
+                        @else
+                            <p id="cancel-warning-text" class="hidden text-xs font-bold text-rose-600">
+                                Uang yang digunakan untuk booking tidak akan kembali (klik sekali lagi untuk pembatalan)
+                            </p>
+                        @endif
 
                         <div class="flex flex-wrap items-center gap-3">
                             <button type="submit" name="action" value="update_note"
@@ -231,8 +249,8 @@
                                 <span>Permintaan Pengembalian</span>
                             </button>
 
-                            {{-- Tombol Permintaan Pembatalan (hilang otomatis jika sudah melewati batas sewa) --}}
-                            @if (now()->lte($booking->end_date))
+                            {{-- Tombol Permintaan Pembatalan (hilang otomatis jika sudah lewat batas sewa atau sudah diajukan) --}}
+                            @if (! $hasCancelRequest && now()->lte($booking->end_date))
                                 <button type="button" id="btn-request-cancel"
                                     onclick="handleCancelRequestClick()"
                                     class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm transition-colors cursor-pointer">
@@ -355,7 +373,7 @@
     </div>
 
     {{-- Form tersembunyi & skrip klik dua kali untuk Permintaan Pembatalan --}}
-    @if ($booking->booking_status === 'ongoing' && now()->lte($booking->end_date))
+    @if ($booking->booking_status === 'ongoing' && ! str_contains((string) ($booking->carReturn?->condition_description ?? ''), '[PERMINTAAN_PEMBATALAN]') && now()->lte($booking->end_date))
         <form id="form-request-cancel" action="{{ route('customer.rentals.request-cancel', $booking) }}" method="POST" class="hidden">
             @csrf
         </form>

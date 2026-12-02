@@ -317,11 +317,17 @@ class RentalController extends Controller
         ]);
 
         $existingReturn = $booking->carReturn;
+        $hadCancelTag = $existingReturn && str_contains((string) $existingReturn->condition_description, '[PERMINTAAN_PEMBATALAN]');
+        $newDescription = trim($validated['condition_description']);
+
+        if ($hadCancelTag) {
+            $newDescription = '[PERMINTAAN_PEMBATALAN] ' . $newDescription;
+        }
 
         $booking->carReturn()->updateOrCreate(
             ['booking_id' => $booking->id],
             [
-                'condition_description' => trim($validated['condition_description']),
+                'condition_description' => $newDescription,
                 'return_status'         => $existingReturn->return_status ?? 'pending',
                 'late_days'             => $existingReturn->late_days ?? 0,
                 'late_fee'              => $existingReturn->late_fee ?? 0,
@@ -338,8 +344,7 @@ class RentalController extends Controller
     }
 
     /**
-     * Batalkan booking yang sedang ongoing atas permintaan customer (sebelum batas waktu sewa berakhir).
-     * Status booking berubah menjadi cancelled dan uang booking tidak dikembalikan.
+     * Kirim permintaan pembatalan booking ke Admin & Petugas (status tetap ongoing sampai dikonfirmasi Admin/Petugas).
      */
     public function requestCancel(Request $request, Booking $booking): RedirectResponse
     {
@@ -348,71 +353,49 @@ class RentalController extends Controller
         }
 
         if ($booking->booking_status !== 'ongoing' || ($booking->carReturn && $booking->carReturn->return_status === 'completed')) {
-            return back()->with('error', 'Status booking ini tidak dapat dibatalkan.');
+            return back()->with('error', 'Status booking ini tidak dapat diajukan pembatalan.');
         }
 
         if (now()->gt($booking->end_date)) {
-            return back()->with('error', 'Batas waktu sewa telah berakhir, pembatalan tidak dapat dilakukan.');
+            return back()->with('error', 'Batas waktu sewa telah berakhir, permintaan pembatalan tidak dapat dilakukan.');
         }
 
-        DB::transaction(function () use ($booking) {
-            $lockedBooking = Booking::whereKey($booking->id)->lockForUpdate()->first();
+        $existingReturn = $booking->carReturn;
+        $currentCondition = $existingReturn ? trim((string) $existingReturn->condition_description) : '';
 
-            if (! $lockedBooking || $lockedBooking->booking_status !== 'ongoing') {
-                return;
-            }
+        if (! str_contains($currentCondition, '[PERMINTAAN_PEMBATALAN]')) {
+            $updatedCondition = $currentCondition !== ''
+                ? '[PERMINTAAN_PEMBATALAN] ' . $currentCondition
+                : '[PERMINTAAN_PEMBATALAN] Customer mengajukan permintaan pembatalan sewa (uang booking tidak dikembalikan).';
 
-            // 1. Ubah status booking dari ongoing menjadi cancelled
-            $lockedBooking->update([
-                'booking_status' => 'cancelled',
-            ]);
+            $booking->carReturn()->updateOrCreate(
+                ['booking_id' => $booking->id],
+                [
+                    'condition_description' => $updatedCondition,
+                    'return_status'         => $existingReturn->return_status ?? 'pending',
+                    'late_days'             => $existingReturn->late_days ?? 0,
+                    'late_fee'              => $existingReturn->late_fee ?? 0,
+                    'denda_kerusakan'       => $existingReturn->denda_kerusakan ?? 0,
+                    'total_fine'            => $existingReturn->total_fine ?? 0,
+                ]
+            );
+        }
 
-            // 2. Kembalikan status mobil menjadi available agar bisa disewa kembali
-            if ($lockedBooking->car && $lockedBooking->car->status === 'rented') {
-                $lockedBooking->car->update([
-                    'status' => 'available',
-                ]);
-            }
-
-            // 3. Simpan penanda pembatalan oleh customer pada carReturn
-            $existingReturn = $lockedBooking->carReturn;
-            $currentCondition = $existingReturn ? trim((string) $existingReturn->condition_description) : '';
-
-            if (! str_contains($currentCondition, '[PERMINTAAN_PEMBATALAN]')) {
-                $updatedCondition = $currentCondition !== ''
-                    ? '[PERMINTAAN_PEMBATALAN] ' . $currentCondition
-                    : '[PERMINTAAN_PEMBATALAN] Customer membatalkan sewa (uang booking tidak dikembalikan).';
-
-                $lockedBooking->carReturn()->updateOrCreate(
-                    ['booking_id' => $lockedBooking->id],
-                    [
-                        'condition_description' => $updatedCondition,
-                        'return_status'         => $existingReturn->return_status ?? 'pending',
-                        'late_days'             => $existingReturn->late_days ?? 0,
-                        'late_fee'              => $existingReturn->late_fee ?? 0,
-                        'denda_kerusakan'       => $existingReturn->denda_kerusakan ?? 0,
-                        'total_fine'            => $existingReturn->total_fine ?? 0,
-                    ]
-                );
-            }
-        });
-
-        $booking->refresh()->loadMissing(['user', 'car']);
+        $booking->loadMissing(['user', 'car']);
         $customerName = $booking->borrower_name ?? $booking->user->name ?? 'Customer';
         $carName = trim(($booking->car->brand ?? '') . ' ' . ($booking->car->name ?? ''));
 
-        // 4. Kirim notifikasi ke semua Admin dan Petugas
         User::whereIn('role', [User::ROLE_ADMIN, User::ROLE_STAFF])
             ->each(function ($staff) use ($booking, $customerName, $carName) {
                 $staff->notify(new BookingStatusNotification(
-                    'Booking Dibatalkan Customer',
-                    "Booking #{$booking->id} ({$carName}) oleh {$customerName} telah dibatalkan (status: cancelled).",
+                    'Permintaan Pembatalan Booking',
+                    "Booking #{$booking->id} ({$carName}) oleh {$customerName} mengajukan permintaan pembatalan sewa.",
                     route('admin.rentals.show', $booking->id, false),
                     'warning'
                 ));
             });
 
-        return back()->with('success', 'Booking berhasil dibatalkan. Status pesanan kini menjadi Cancelled dan uang booking tidak dikembalikan.');
+        return back()->with('success', 'Permintaan pembatalan booking berhasil dikirim ke Admin dan Petugas. Menunggu konfirmasi pembatalan.');
     }
 
     /**

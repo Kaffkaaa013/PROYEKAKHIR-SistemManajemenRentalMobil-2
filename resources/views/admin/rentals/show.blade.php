@@ -149,8 +149,14 @@
                         'Mobil masih dalam masa sewa (ongoing).',
                     ];
                     $rawCondition = $existingReturn ? trim((string) $existingReturn->condition_description) : '';
-                    $customerCondition = ($rawCondition !== '' && !in_array($rawCondition, $defaultTemplates, true))
-                        ? $rawCondition
+                    $hasCancelRequest = str_contains($rawCondition, '[PERMINTAAN_PEMBATALAN]');
+                    $cleanRawCondition = trim(str_replace([
+                        '[PERMINTAAN_PEMBATALAN] Customer mengajukan permintaan pembatalan sewa (uang booking tidak dikembalikan).',
+                        '[PERMINTAAN_PEMBATALAN] Customer membatalkan sewa (uang booking tidak dikembalikan).',
+                        '[PERMINTAAN_PEMBATALAN]',
+                    ], '', $rawCondition));
+                    $customerCondition = ($cleanRawCondition !== '' && !in_array($cleanRawCondition, $defaultTemplates, true))
+                        ? $cleanRawCondition
                         : '';
                     $prefilledCondition = old('condition_description', $customerCondition);
                     $ratePerDay = $booking->denda_per_hari > 0 ? (float) $booking->denda_per_hari : $booking->car->lateFeePerDay();
@@ -215,16 +221,32 @@
                             @enderror
                         </div>
 
-                        {{-- Penanda merah di atas tombol Selesaikan Pengembalian jika customer meminta selesai sewa --}}
+                        {{-- Penanda merah di atas tombol jika customer meminta pengembalian atau pembatalan --}}
                         @if ($customerCondition !== '')
                             <p class="text-xs font-bold text-rose-600">
                                 *Permintaan pengembalian mobil oleh customer.
                             </p>
                         @endif
 
-                        <button type="submit" class="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-sm cursor-pointer">
-                            Selesaikan Pengembalian
-                        </button>
+                        @if ($hasCancelRequest)
+                            <p class="text-xs font-bold text-rose-600">
+                                *Permintaan untuk pembatalan
+                            </p>
+                        @endif
+
+                        <div class="flex flex-wrap items-center gap-3">
+                            <button type="submit" class="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl shadow-sm cursor-pointer">
+                                Selesaikan Pengembalian
+                            </button>
+
+                            @if ($hasCancelRequest)
+                                <button type="button"
+                                    onclick="if (confirm('Yakin ingin membatalkan booking ini? Uang booking tidak akan dikembalikan.')) { document.getElementById('admin-cancel-ongoing-form').submit(); }"
+                                    class="px-6 py-2.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-xl shadow-sm cursor-pointer">
+                                    Batalkan Booking
+                                </button>
+                            @endif
+                        </div>
                     </form>
                 </div>
             @elseif ($booking->carReturn)
@@ -234,8 +256,8 @@
                         && str_contains($rawReturnCondition, '[PERMINTAAN_PEMBATALAN]');
                     $cleanReturnCondition = trim(str_replace(
                         [
+                            '[PERMINTAAN_PEMBATALAN] Customer mengajukan permintaan pembatalan sewa (uang booking tidak dikembalikan).',
                             '[PERMINTAAN_PEMBATALAN] Customer membatalkan sewa (uang booking tidak dikembalikan).',
-                            '[PERMINTAAN_PEMBATALAN] Customer mengajukan permintaan pembatalan sewa.',
                             '[PERMINTAAN_PEMBATALAN]',
                         ],
                         '',
@@ -391,6 +413,13 @@
             @endif
         </div>
     </div>
+
+    {{-- Form tersembunyi untuk konfirmasi pembatalan booking ongoing oleh Admin / Petugas --}}
+    @if ($booking->booking_status === 'ongoing' && str_contains((string) ($booking->carReturn?->condition_description ?? ''), '[PERMINTAAN_PEMBATALAN]'))
+        <form id="admin-cancel-ongoing-form" action="{{ route('admin.rentals.cancel', $booking) }}" method="POST" class="hidden">
+            @csrf
+        </form>
+    @endif
 @endsection
 
 @push('scripts')

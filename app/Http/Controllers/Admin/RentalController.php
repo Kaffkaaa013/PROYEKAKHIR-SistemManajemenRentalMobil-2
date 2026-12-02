@@ -195,7 +195,6 @@ class RentalController extends Controller
             : $booking->handover_photo;
 
         DB::transaction(function () use ($booking, $driverId, $handoverPhoto): void {
-
             $booking->update([
                 'booking_status' => 'ongoing',
                 'driver_id' => $driverId,
@@ -435,30 +434,53 @@ class RentalController extends Controller
     }
 
     /**
-     * Batalkan booking oleh admin.
+     * Batalkan booking oleh admin/petugas (mendukung pending, confirmed, dan ongoing atas permintaan customer).
      */
-    public function cancel(Booking $booking): RedirectResponse
+    public function cancel(Request $request, Booking $booking): RedirectResponse
     {
-        if (! in_array($booking->booking_status, ['pending', 'confirmed'], true)) {
-            return back()->with('error', 'Booking yang sedang berjalan atau selesai tidak dapat dibatalkan.');
+        if (! in_array($booking->booking_status, ['pending', 'confirmed', 'ongoing'], true)) {
+            return back()->with('error', 'Booking ini tidak dapat dibatalkan.');
         }
 
         $wasOngoing = $booking->booking_status === 'ongoing';
-        $booking->update(['booking_status' => 'cancelled']);
 
-        if ($wasOngoing && $booking->driver_id) {
-            Driver::where('id', $booking->driver_id)->update(['status' => 'available']);
-        }
+        DB::transaction(function () use ($booking, $wasOngoing): void {
+            $lockedBooking = Booking::whereKey($booking->id)->lockForUpdate()->first();
+
+            if (! $lockedBooking || ! in_array($lockedBooking->booking_status, ['pending', 'confirmed', 'ongoing'], true)) {
+                return;
+            }
+
+            $lockedBooking->update([
+                'booking_status' => 'cancelled',
+            ]);
+
+            if ($lockedBooking->car && $lockedBooking->car->status === 'rented') {
+                $lockedBooking->car->update([
+                    'status' => 'available',
+                ]);
+            }
+
+            if ($wasOngoing && $lockedBooking->driver_id) {
+                Driver::where('id', $lockedBooking->driver_id)->update([
+                    'status' => 'available',
+                ]);
+            }
+        });
 
         if ($booking->user) {
+            $message = $wasOngoing
+                ? "Permintaan pembatalan untuk booking #{$booking->id} telah dikonfirmasi (status: cancelled, uang booking tidak kembali)."
+                : "Booking #{$booking->id} dibatalkan oleh admin.";
+
             $booking->user->notify(new \App\Notifications\BookingStatusNotification(
                 'Booking Dibatalkan',
-                "Booking #{$booking->id} dibatalkan oleh admin.",
+                $message,
                 route('customer.rentals.show', $booking),
                 'warning'
             ));
         }
 
-        return back()->with('success', 'Booking berhasil dibatalkan.');
+        return back()->with('success', 'Booking berhasil dibatalkan (status: cancelled).');
     }
 }
