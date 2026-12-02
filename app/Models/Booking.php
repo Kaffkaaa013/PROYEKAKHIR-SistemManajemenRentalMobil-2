@@ -25,6 +25,7 @@ class Booking extends Model
      * @var list<string>
      */
     protected $fillable = [
+        'invoice_number',
         'user_id',
         'car_id',
         'driver_id',
@@ -91,6 +92,26 @@ class Booking extends Model
     public function driver(): BelongsTo
     {
         return $this->belongsTo(Driver::class);
+    }
+
+    protected static function booted(): void
+    {
+        static::created(function (Booking $booking): void {
+            if (! $booking->invoice_number) {
+                $booking->updateQuietly([
+                    'invoice_number' => 'INV-' . ($booking->created_at ?? now())->format('Ym') . '-' . str_pad((string) $booking->id, 5, '0', STR_PAD_LEFT),
+                ]);
+            }
+        });
+    }
+
+    public function getDisplayInvoiceNumberAttribute(): string
+    {
+        if ($this->invoice_number) {
+            return $this->invoice_number;
+        }
+
+        return 'INV-' . ($this->created_at ?? now())->format('Ym') . '-' . str_pad((string) $this->id, 5, '0', STR_PAD_LEFT);
     }
 
     /**

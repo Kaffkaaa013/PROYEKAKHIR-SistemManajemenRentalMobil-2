@@ -29,7 +29,7 @@
             </div>
             <div class="text-right">
                 <span class="inline-block rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold uppercase text-emerald-700">LUNAS / VERIFIED</span>
-                <p class="mt-2 text-sm font-bold text-slate-900">INVOICE #INV-{{ str_pad((string) $booking->id, 5, '0', STR_PAD_LEFT) }}</p>
+                <p class="mt-2 text-sm font-bold text-slate-900">INVOICE #{{ $booking->display_invoice_number }}</p>
                 <p class="text-xs text-slate-500">Tanggal Cetak: {{ now()->format('d M Y H:i') }}</p>
             </div>
         </div>

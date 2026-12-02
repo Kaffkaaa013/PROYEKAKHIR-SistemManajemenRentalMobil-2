@@ -23,5 +23,11 @@
             "src": "/(.*)",
             "dest": "/api/index.php"
         }
+    ],
+    "crons": [
+        {
+            "path": "/cron/bookings-expire?key=GANTI_SECRET",
+            "schedule": "0 0 * * *"
+        }
     ]
 }

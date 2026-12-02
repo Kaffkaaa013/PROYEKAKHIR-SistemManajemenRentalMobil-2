@@ -7,6 +7,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
 
@@ -34,9 +35,20 @@ class AuthController extends Controller
             'password.required' => 'Password wajib diisi.',
         ]);
 
+        $throttleKey = 'login:' . $request->ip() . ':' . strtolower((string) $credentials['email']);
+
+        if (RateLimiter::tooManyAttempts($throttleKey, 5)) {
+            $minutes = (int) ceil(RateLimiter::availableIn($throttleKey) / 60);
+
+            return back()->withErrors([
+                'email' => "Terlalu banyak percobaan. Coba lagi dalam {$minutes} menit.",
+            ])->onlyInput('email');
+        }
+
         $remember = $request->boolean('remember');
 
         if (Auth::attempt($credentials, $remember)) {
+            RateLimiter::clear($throttleKey);
             $request->session()->regenerate();
 
             /** @var User $user */
@@ -50,6 +62,8 @@ class AuthController extends Controller
 
             return redirect()->intended(route($user->dashboardRoute()))->with('success', $greeting);
         }
+
+        RateLimiter::hit($throttleKey, 300);
 
         return back()->withErrors([
             'email' => 'Email atau password yang Anda masukkan salah.',
@@ -74,16 +88,28 @@ class AuthController extends Controller
             'email' => ['required', 'string', 'email', 'max:100', 'unique:users,email'],
             'phone' => ['required', 'string', 'max:20'],
             'address' => ['nullable', 'string', 'max:500'],
-            'password' => ['required', 'confirmed', Password::min(6)],
+            'password' => ['required', 'confirmed', Password::min(8)],
         ], [
             'name.required' => 'Nama lengkap wajib diisi.',
             'email.required' => 'Alamat email wajib diisi.',
             'email.unique' => 'Email ini sudah terdaftar. Silakan login.',
             'phone.required' => 'Nomor telepon/WhatsApp wajib diisi.',
             'password.required' => 'Password wajib diisi.',
-            'password.min' => 'Password minimal terdiri dari 6 karakter.',
+            'password.min' => 'Password minimal terdiri dari 8 karakter.',
             'password.confirmed' => 'Konfirmasi password tidak cocok.',
         ]);
+
+        $throttleKey = 'register:' . $request->ip() . ':' . strtolower((string) $validated['email']);
+
+        if (RateLimiter::tooManyAttempts($throttleKey, 3)) {
+            $minutes = max(1, (int) ceil(RateLimiter::availableIn($throttleKey) / 60));
+
+            return back()->withErrors([
+                'email' => "Terlalu banyak percobaan. Coba lagi dalam {$minutes} menit.",
+            ])->onlyInput('email', 'name', 'phone', 'address');
+        }
+
+        RateLimiter::hit($throttleKey, 60);
 
         $user = User::create([
             'name' => $validated['name'],
@@ -126,6 +152,18 @@ class AuthController extends Controller
             'email.required' => 'Email wajib diisi.',
             'email.email' => 'Format email tidak valid.',
         ]);
+
+        $throttleKey = 'reset:' . $request->ip() . ':' . strtolower((string) $request->input('email'));
+
+        if (RateLimiter::tooManyAttempts($throttleKey, 3)) {
+            $minutes = max(1, (int) ceil(RateLimiter::availableIn($throttleKey) / 60));
+
+            return back()->withErrors([
+                'email' => "Terlalu banyak percobaan. Coba lagi dalam {$minutes} menit.",
+            ])->onlyInput('email');
+        }
+
+        RateLimiter::hit($throttleKey, 60);
 
         $status = \Illuminate\Support\Facades\Password::sendResetLink($request->only('email'));
 

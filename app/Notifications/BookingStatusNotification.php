@@ -32,7 +32,8 @@ class BookingStatusNotification extends Notification
             ->subject($this->title . ' - RentCar')
             ->greeting('Halo ' . ($notifiable->name ?? 'Pelanggan') . ',')
             ->line($this->message)
-            ->action('Lihat Detail', $this->url);
+            ->action('Lihat Detail', $this->url)
+            ->salutation('Terima kasih telah menggunakan layanan RentCar.');
     }
 
     /**

@@ -10,6 +10,7 @@
                 <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Kembali ke Daftar Booking
             </a>
             <h1 class="text-2xl font-black text-slate-900 tracking-tight">Kelola Booking #{{ $booking->id }}</h1>
+            <p class="text-xs font-semibold text-slate-500 mt-0.5">No. Invoice: {{ $booking->display_invoice_number }}</p>
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
