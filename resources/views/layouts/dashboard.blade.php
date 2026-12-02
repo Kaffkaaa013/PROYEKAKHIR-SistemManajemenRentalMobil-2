@@ -56,6 +56,21 @@
         h1, h2, h3.font-display, .font-display { font-family: 'Space Grotesk', 'Inter', system-ui, sans-serif; }
         ::selection { background: rgba(14, 165, 233, 0.35); }
         input[type="date"]::-webkit-calendar-picker-indicator { filter: invert(0.7); cursor: pointer; }
+
+        /* Scrollbar tipis senada tema gelap */
+        #dashboardSidebar nav {
+            scrollbar-width: thin;
+            scrollbar-color: rgba(255, 255, 255, 0.12) transparent;
+        }
+        #dashboardSidebar nav::-webkit-scrollbar { width: 5px; }
+        #dashboardSidebar nav::-webkit-scrollbar-track { background: transparent; }
+        #dashboardSidebar nav::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.12);
+            border-radius: 999px;
+        }
+        #dashboardSidebar nav::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.22);
+        }
         @include('components.dark-theme')
     </style>
 

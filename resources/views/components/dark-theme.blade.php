@@ -101,6 +101,13 @@ select {
     color: #E2E8F0;
 }
 
+/* Input transparan (search bar terpadu, filter inline) tetap transparan */
+input.bg-transparent:is([type="text"], [type="email"], [type="password"], [type="tel"], [type="number"], [type="date"], [type="datetime-local"], [type="url"], [type="search"]),
+select.bg-transparent,
+textarea.bg-transparent {
+    background-color: transparent;
+}
+
 /* ---------- Tombol primer warisan -> palet brand sky ---------- */
 .bg-blue-500 { background-color: #0EA5E9 !important; }
 .bg-blue-600 { background-color: #0284C7 !important; }
