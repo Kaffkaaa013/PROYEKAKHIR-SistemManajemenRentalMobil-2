@@ -5,8 +5,11 @@ namespace App\Http\Controllers\Customer;
 use App\Http\Controllers\Controller;
 use App\Models\Booking;
 use App\Models\Review;
+use App\Models\User;
+use App\Notifications\BookingStatusNotification;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\View\View;
 
 class ReviewController extends Controller
@@ -28,7 +31,7 @@ class ReviewController extends Controller
     }
 
     /**
-     * Simpan ulasan (satu ulasan per booking).
+     * Simpan ulasan (satu ulasan per booking) dan kirim notifikasi ke Admin & Petugas.
      */
     public function store(Request $request, Booking $booking): RedirectResponse
     {
@@ -59,6 +62,20 @@ class ReviewController extends Controller
         if (! $review->wasRecentlyCreated) {
             return redirect()->route('customer.rentals.show', $booking)->with('error', 'Anda sudah memberikan ulasan untuk booking ini.');
         }
+
+        $booking->loadMissing(['user', 'car']);
+
+        $customerName = $booking->user->name ?? $request->user()->name;
+        $carType = trim(($booking->car->brand ?? '') . ' ' . ($booking->car->name ?? ''));
+
+        $recipients = User::whereIn('role', ['admin', 'petugas'])->get();
+
+        Notification::send($recipients, new BookingStatusNotification(
+            'Ulasan Baru Masuk',
+            "Ulasan dari {$customerName} dengan mobil {$carType}",
+            route('admin.rentals.show', $booking->id, false),
+            'info'
+        ));
 
         return redirect()->route('customer.rentals.show', $booking)->with('success', 'Terima kasih! Ulasan Anda berhasil dikirim.');
     }

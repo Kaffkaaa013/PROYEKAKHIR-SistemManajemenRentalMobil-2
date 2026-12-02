@@ -300,4 +300,80 @@
             </div>
         @endif
     </div>
+
+    {{-- Bagian Ulasan dan Rating (Maksimal 10 ulasan, rating terbaik & terbaru di posisi teratas) --}}
+    @php
+        $topReviews = $reviews ?? \App\Models\Review::with(['user', 'car'])
+            ->orderByDesc('rating')
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->take(10)
+            ->get();
+    @endphp
+
+    <div class="bg-white rounded-2xl border border-slate-100 p-6 shadow-sm mt-8">
+        <div class="flex items-center justify-between pb-4 border-b border-slate-100">
+            <h2 class="text-sm font-bold text-slate-800 uppercase tracking-wider">Ulasan dan Rating</h2>
+            <span class="text-[10px] font-bold uppercase text-blue-700 bg-blue-50 px-2.5 py-1 rounded-full">
+                {{ $topReviews->count() }} Ulasan Terbaik
+            </span>
+        </div>
+
+        <div class="divide-y divide-slate-100">
+            @forelse ($topReviews as $review)
+                @php
+                    $reviewerName = $review->user->name ?? 'Customer';
+                    $initial = strtoupper(mb_substr($reviewerName, 0, 1));
+                    $carName = trim(($review->car->brand ?? '') . ' ' . ($review->car->name ?? 'Mobil'));
+                @endphp
+
+                <div class="py-5 first:pt-4 last:pb-1">
+                    {{-- Baris 1: Foto Profil + Nama | Nama Mobil (tanpa titik 3) --}}
+                    <div class="flex items-center gap-3">
+                        @if (!empty($review->user->avatar))
+                            <img src="{{ asset('storage/' . $review->user->avatar) }}" alt="{{ $reviewerName }}"
+                                class="w-9 h-9 rounded-full object-cover border border-slate-200 shrink-0">
+                        @else
+                            <div class="w-9 h-9 rounded-full bg-blue-100 text-blue-700 font-bold text-xs flex items-center justify-center shrink-0">
+                                {{ $initial }}
+                            </div>
+                        @endif
+
+                        <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
+                            <span class="font-bold text-slate-900">{{ $reviewerName }}</span>
+                            <span class="text-slate-300">|</span>
+                            <span class="text-xs font-semibold text-blue-600">{{ $carName }}</span>
+                        </div>
+                    </div>
+
+                    {{-- Baris 2: Bintang Rating + Tanggal/Bulan/Tahun (tanpa keterangan hari) --}}
+                    <div class="mt-2.5 flex items-center gap-2.5">
+                        <div class="flex items-center text-sm tracking-wide leading-none">
+                            <span class="text-amber-400">{{ str_repeat('★', (int) $review->rating) }}</span>
+                            <span class="text-slate-200">{{ str_repeat('★', max(0, 5 - (int) $review->rating)) }}</span>
+                        </div>
+                        <span class="text-xs text-slate-400 font-medium">
+                            {{ $review->created_at ? $review->created_at->format('d/m/Y') : '-' }}
+                        </span>
+                    </div>
+
+                    {{-- Baris 3: Komentar Ulasan --}}
+                    @if ($review->comment)
+                        <p class="mt-2.5 text-sm text-slate-700 leading-relaxed">
+                            {{ $review->comment }}
+                        </p>
+                    @else
+                        <p class="mt-2 text-xs text-slate-400 italic">
+                            Tidak ada komentar tertulis.
+                        </p>
+                    @endif
+                </div>
+            @empty
+                <div class="py-10 text-center">
+                    <i data-lucide="message-square" class="w-8 h-8 mx-auto text-slate-300 mb-2"></i>
+                    <p class="text-sm text-slate-400 font-medium">Belum ada ulasan dari customer.</p>
+                </div>
+            @endforelse
+        </div>
+    </div>
 @endsection

@@ -7,7 +7,7 @@
     <div class="flex items-center justify-between">
         <div>
             <h1 class="text-2xl font-bold text-slate-900">Notifikasi</h1>
-            <p class="text-sm text-slate-500">Pembaruan status booking, pembayaran, dan denda.</p>
+            <p class="text-sm text-slate-500">Pembaruan status booking, pembayaran, denda, dan ulasan.</p>
         </div>
         @if(auth()->user()->unreadNotifications->count() > 0)
             <form action="{{ route('notifications.read') }}" method="POST">

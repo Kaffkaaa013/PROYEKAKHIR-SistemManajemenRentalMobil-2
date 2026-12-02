@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Customer;
 
 use App\Http\Controllers\Controller;
 use App\Models\Booking;
+use App\Models\Review;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -46,6 +47,14 @@ class DashboardController extends Controller
             ->take(5)
             ->get();
 
+        // Maksimal 10 ulasan terbaik (rating tertinggi & terbaru di posisi teratas)
+        $reviews = Review::with(['user', 'car'])
+            ->orderByDesc('rating')
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->take(10)
+            ->get();
+
         return view('customer.dashboard', compact(
             'user',
             'totalBookings',
@@ -53,7 +62,8 @@ class DashboardController extends Controller
             'completedBookings',
             'totalSpent',
             'currentBookings',
-            'pastBookings'
+            'pastBookings',
+            'reviews'
         ));
     }
 }
