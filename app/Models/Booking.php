@@ -37,6 +37,11 @@ class Booking extends Model
         'pickup_type',
         'pickup_location',
         'delivery_address',
+        'delivery_area',
+        'delivery_zone',
+        'delivery_fee_status',
+        'denda_per_hari',
+        'late_fee_accepted_at',
         'driver_fee',
         'delivery_fee',
         'total_price',
@@ -69,6 +74,8 @@ class Booking extends Model
             'deposit_amount' => 'decimal:2',
             'payment_deadline' => 'datetime',
             'terms_accepted_at' => 'datetime',
+            'late_fee_accepted_at' => 'datetime',
+            'denda_per_hari' => 'decimal:2',
         ];
     }
 
@@ -94,7 +101,8 @@ class Booking extends Model
      */
     public function car(): BelongsTo
     {
-        return $this->belongsTo(Car::class);
+        // withTrashed: riwayat transaksi tetap valid walau mobil sudah di-soft delete.
+        return $this->belongsTo(Car::class)->withTrashed();
     }
 
     /**
@@ -172,10 +180,15 @@ class Booking extends Model
     /**
      * Periksa apakah mobil sudah dipesan pada rentang waktu yang bertabrakan.
      */
-    public static function hasDateConflict(int $carId, string $startDate, string $endDate, ?int $ignoreBookingId = null): bool
+    public static function hasDateConflict(int $carId, string|\DateTimeInterface $startDate, string|\DateTimeInterface $endDate, ?int $ignoreBookingId = null): bool
     {
         $start = Carbon::parse($startDate);
         $end = Carbon::parse($endDate);
+
+        // Tanggal kembali tidak boleh lebih awal dari tanggal ambil.
+        if ($end->lte($start)) {
+            return true;
+        }
 
         return static::query()
             ->where('car_id', $carId)
@@ -187,12 +200,44 @@ class Booking extends Model
     }
 
     /**
+     * Ongkos antar luar Jabodetabek masih menunggu input Admin (pembayaran belum boleh dilakukan).
+     */
+    public function isAwaitingDeliveryFee(): bool
+    {
+        return $this->delivery_fee_status === 'pending';
+    }
+
+    /**
+     * Hitung denda keterlambatan di server: selisih hari (dibulatkan ke atas per 24 jam)
+     * antara batas kembali dan waktu pengembalian aktual x tarif denda per hari mobil.
+     * Tarif yang disetujui customer saat memesan dipakai lebih dulu; jika tidak ada, tarif mobil saat ini.
+     *
+     * @return array{late_days:int, late_fee:float, rate:float}
+     */
+    public function calculateLateFee(Carbon $actualReturn): array
+    {
+        $rate = (float) $this->denda_per_hari;
+        if ($rate <= 0) {
+            $rate = $this->car ? $this->car->lateFeePerDay() : (float) Setting::get('late_fee_per_day');
+        }
+
+        if (! $actualReturn->gt($this->end_date)) {
+            return ['late_days' => 0, 'late_fee' => 0.0, 'rate' => $rate];
+        }
+
+        $lateMinutes = $this->end_date->diffInMinutes($actualReturn, true);
+        $lateDays = max(1, (int) ceil($lateMinutes / 1440));
+
+        return ['late_days' => $lateDays, 'late_fee' => $lateDays * $rate, 'rate' => $rate];
+    }
+
+    /**
      * Apakah tenggat pembayaran sudah lewat dan booking belum punya pembayaran yang layak diproses?
      * Booking yang bukti bayarnya sedang menunggu verifikasi petugas tidak dibatalkan otomatis.
      */
     public function isPaymentExpired(): bool
     {
-        if ($this->booking_status !== 'pending' || ! $this->payment_deadline || $this->payment_deadline->isFuture()) {
+        if ($this->booking_status !== 'pending' || $this->isAwaitingDeliveryFee() || ! $this->payment_deadline || $this->payment_deadline->isFuture()) {
             return false;
         }
 

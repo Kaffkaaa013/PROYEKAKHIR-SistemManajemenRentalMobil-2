@@ -49,38 +49,57 @@
 <body class="font-sans antialiased bg-slate-50 text-slate-800 min-h-screen">
     @php
         $authUser = Auth::user();
+        // Menu dikelompokkan per bagian agar perbedaan hak akses tiap role jelas.
         $operational = [
-            ['admin.cars.index', 'Mobil', ['admin.cars.*'], 'car'],
-            ['admin.categories.index', 'Kategori', ['admin.categories.*'], 'folder-tree'],
-            ['admin.drivers.index', 'Driver', ['admin.drivers.*'], 'user-round'],
             ['admin.rentals.index', 'Booking & Pengembalian', ['admin.rentals.*'], 'clipboard-list'],
+            ['admin.car-reports.create', 'Lapor Mobil Bermasalah', ['admin.car-reports.create', 'admin.car-reports.store'], 'wrench'],
             ['admin.payments.index', 'Pembayaran', ['admin.payments.*'], 'credit-card'],
             ['admin.fines.index', 'Denda', ['admin.fines.*'], 'alert-circle'],
         ];
 
         if ($authUser->isAdmin()) {
-            $navItems = array_merge(
-                [['admin.dashboard', 'Dashboard', ['admin.dashboard'], 'layout-dashboard']],
-                $operational,
-                [
+            $navGroups = [
+                'Ringkasan' => [['admin.dashboard', 'Dashboard', ['admin.dashboard'], 'layout-dashboard']],
+                'Operasional Pelanggan' => $operational,
+                'Data Master' => [
+                    ['admin.cars.index', 'Mobil', ['admin.cars.*'], 'car'],
+                    ['admin.categories.index', 'Kategori', ['admin.categories.*'], 'folder-tree'],
+                    ['admin.drivers.index', 'Driver', ['admin.drivers.*'], 'user-round'],
+                    ['admin.car-reports.index', 'Laporan Servis', ['admin.car-reports.index', 'admin.car-reports.resolve'], 'alert-triangle'],
+                ],
+                'Administrasi' => [
                     ['admin.users.index', 'Pengguna', ['admin.users.*'], 'users'],
                     ['admin.reports.index', 'Laporan', ['admin.reports.*'], 'bar-chart-3'],
                     ['admin.settings.edit', 'Pengaturan', ['admin.settings.*'], 'settings'],
-                ]
-            );
-        } elseif ($authUser->isStaff()) {
-            $navItems = array_merge(
-                [['staff.dashboard', 'Dashboard', ['staff.dashboard'], 'layout-dashboard']],
-                $operational
-            );
-        } else {
-            $navItems = [
-                ['customer.dashboard', 'Dashboard', ['customer.dashboard'], 'layout-dashboard'],
-                ['customer.rentals.create', 'Sewa Mobil', ['customer.rentals.create'], 'plus-circle'],
-                ['customer.rentals.index', 'Booking Saya', ['customer.rentals.index', 'customer.rentals.show', 'customer.reviews.*'], 'clipboard-list'],
-                ['customer.payments.index', 'Pembayaran', ['customer.payments.*'], 'credit-card'],
-                ['customer.fines.index', 'Denda', ['customer.fines.*'], 'alert-circle'],
+                ],
             ];
+            $roleLabel = 'Administrator';
+            $roleDesc = 'Akses penuh ke seluruh sistem';
+            $roleIcon = 'shield-check';
+            $roleCard = 'bg-amber-50 border-amber-200 text-amber-900';
+        } elseif ($authUser->isStaff()) {
+            $navGroups = [
+                'Ringkasan' => [['staff.dashboard', 'Dashboard', ['staff.dashboard'], 'layout-dashboard']],
+                'Operasional Pelanggan' => $operational,
+            ];
+            $roleLabel = 'Petugas';
+            $roleDesc = 'Melayani pelanggan: booking, pembayaran, denda';
+            $roleIcon = 'headset';
+            $roleCard = 'bg-sky-50 border-sky-200 text-sky-900';
+        } else {
+            $navGroups = [
+                'Menu Utama' => [
+                    ['customer.dashboard', 'Dashboard', ['customer.dashboard'], 'layout-dashboard'],
+                    ['customer.rentals.create', 'Sewa Mobil', ['customer.rentals.create'], 'plus-circle'],
+                    ['customer.rentals.index', 'Booking Saya', ['customer.rentals.index', 'customer.rentals.show', 'customer.reviews.*'], 'clipboard-list'],
+                    ['customer.payments.index', 'Pembayaran', ['customer.payments.*'], 'credit-card'],
+                    ['customer.fines.index', 'Denda', ['customer.fines.*'], 'alert-circle'],
+                ],
+            ];
+            $roleLabel = 'Pelanggan';
+            $roleDesc = 'Sewa dan kelola pesanan Anda';
+            $roleIcon = 'user';
+            $roleCard = 'bg-emerald-50 border-emerald-200 text-emerald-900';
         }
 
         $roleBadge = $authUser->isAdmin() ? 'bg-amber-100 text-amber-800' : ($authUser->isStaff() ? 'bg-sky-100 text-sky-800' : 'bg-emerald-100 text-emerald-800');
@@ -105,6 +124,15 @@
             </button>
         </div>
 
+        {{-- Penanda Role --}}
+        <div class="mx-3 mt-3 px-3 py-2.5 rounded-xl border flex items-start gap-2.5 {{ $roleCard }}">
+            <i data-lucide="{{ $roleIcon }}" class="w-4 h-4 mt-0.5 shrink-0"></i>
+            <div class="min-w-0">
+                <span class="block text-xs font-extrabold uppercase tracking-wide">{{ $roleLabel }}</span>
+                <span class="block text-[11px] leading-snug opacity-80">{{ $roleDesc }}</span>
+            </div>
+        </div>
+
         {{-- Navigation Links --}}
         <nav class="flex-1 overflow-y-auto px-3 py-4 space-y-1 text-sm">
             @php $isHomeActive = request()->routeIs('homepage'); @endphp
@@ -114,17 +142,18 @@
                 <span>Beranda</span>
             </a>
 
-            <div class="pt-2 pb-1 px-3">
-                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Menu Utama</span>
-            </div>
-
-            @foreach ($navItems as [$navRoute, $navLabel, $navPatterns, $navIcon])
-                @php $isActive = request()->routeIs(...$navPatterns); @endphp
-                <a href="{{ route($navRoute) }}"
-                   class="flex items-center gap-3 px-3 py-2.5 rounded-xl transition-colors {{ $isActive ? 'bg-blue-50 text-blue-700 font-semibold' : 'text-slate-600 hover:text-blue-600 hover:bg-slate-50 font-medium' }}">
-                    <i data-lucide="{{ $navIcon }}" class="w-4 h-4 shrink-0 {{ $isActive ? 'text-blue-600' : 'text-slate-400' }}"></i>
-                    <span class="truncate">{{ $navLabel }}</span>
-                </a>
+            @foreach ($navGroups as $groupLabel => $groupItems)
+                <div class="pt-3 pb-1 px-3">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">{{ $groupLabel }}</span>
+                </div>
+                @foreach ($groupItems as [$navRoute, $navLabel, $navPatterns, $navIcon])
+                    @php $isActive = request()->routeIs(...$navPatterns); @endphp
+                    <a href="{{ route($navRoute) }}"
+                       class="flex items-center gap-3 px-3 py-2.5 rounded-xl transition-colors {{ $isActive ? 'bg-blue-50 text-blue-700 font-semibold' : 'text-slate-600 hover:text-blue-600 hover:bg-slate-50 font-medium' }}">
+                        <i data-lucide="{{ $navIcon }}" class="w-4 h-4 shrink-0 {{ $isActive ? 'text-blue-600' : 'text-slate-400' }}"></i>
+                        <span class="truncate">{{ $navLabel }}</span>
+                    </a>
+                @endforeach
             @endforeach
         </nav>
 
@@ -161,7 +190,7 @@
                     <div class="hidden sm:block">
                         <span class="block text-xs font-bold text-slate-800 leading-tight group-hover:text-blue-600">{{ $authUser->name }}</span>
                         <span class="inline-block text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded {{ $roleBadge }}">
-                            {{ $authUser->role }}
+                            {{ $roleLabel }}
                         </span>
                     </div>
                     <div class="w-9 h-9 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center font-bold text-sm">

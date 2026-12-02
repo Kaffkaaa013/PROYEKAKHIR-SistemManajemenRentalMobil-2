@@ -61,7 +61,7 @@ class CategoryController extends Controller
      */
     public function destroy(CarCategory $category): RedirectResponse
     {
-        if ($category->cars()->exists()) {
+        if ($category->cars()->withTrashed()->exists()) {
             return back()->with('error', 'Kategori tidak dapat dihapus karena masih digunakan oleh data mobil.');
         }
 

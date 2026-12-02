@@ -56,19 +56,19 @@
                 <ul class="space-y-3 text-sm text-slate-400">
                     <li class="flex items-start gap-3">
                         <i data-lucide="map-pin" class="w-4 h-4 text-blue-400 mt-1 shrink-0"></i>
-                        <span>Jl. Sudirman No. 45, Jakarta Pusat, Indonesia</span>
+                        <span>{{ \App\Models\Setting::get('company_address') }}</span>
                     </li>
                     <li class="flex items-center gap-3">
                         <i data-lucide="phone" class="w-4 h-4 text-blue-400 shrink-0"></i>
-                        <span>+62 812-3456-7890</span>
+                        <span>{{ \App\Models\Setting::get('company_phone') }}</span>
                     </li>
                     <li class="flex items-center gap-3">
                         <i data-lucide="mail" class="w-4 h-4 text-blue-400 shrink-0"></i>
-                        <span>info@rentcar.com</span>
+                        <span>{{ \App\Models\Setting::get('company_email') }}</span>
                     </li>
                     <li class="flex items-center gap-3">
                         <i data-lucide="clock" class="w-4 h-4 text-blue-400 shrink-0"></i>
-                        <span>Setiap Hari (24 Jam)</span>
+                        <span>{{ \App\Models\Setting::get('company_hours') }}</span>
                     </li>
                 </ul>
             </div>

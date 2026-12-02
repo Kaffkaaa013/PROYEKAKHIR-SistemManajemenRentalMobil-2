@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Booking;
 use App\Models\Car;
+use App\Models\CarReport;
 use App\Models\Payment;
 use App\Models\User;
 use Illuminate\View\View;
@@ -61,11 +62,16 @@ class DashboardController extends Controller
 
         $fleetOccupancy = [
             'available' => Car::where('status', 'available')->count(),
-            'rented' => Car::where('status', 'rented')->count(),
+            'rented' => Booking::where('booking_status', 'ongoing')->count(),
             'maintenance' => Car::where('status', 'maintenance')->count(),
         ];
 
+        $openReportsCount = CarReport::open()->count();
+        $openReports = CarReport::open()->with(['car', 'reporter'])->latest()->take(5)->get();
+
         return view('admin.dashboard', compact(
+            'openReportsCount',
+            'openReports',
             'totalCars',
             'availableCars',
             'totalCustomers',

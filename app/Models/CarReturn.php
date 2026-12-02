@@ -28,7 +28,8 @@ class CarReturn extends Model
         'condition_description',
         'late_days',
         'late_fee',
-        'damage_fee',
+        'denda_kerusakan',
+        'catatan_kerusakan',
         'total_fine',
         'fine_status',
         'fine_payment_method',
@@ -50,7 +51,7 @@ class CarReturn extends Model
             'actual_return_date' => 'datetime',
             'late_days' => 'integer',
             'late_fee' => 'decimal:2',
-            'damage_fee' => 'decimal:2',
+            'denda_kerusakan' => 'decimal:2',
             'total_fine' => 'decimal:2',
             'fine_paid_at' => 'datetime',
         ];

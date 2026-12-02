@@ -26,7 +26,7 @@ class FineController extends Controller
                 $q->whereHas('booking', function ($b) use ($search) {
                     $b->where('borrower_name', 'like', "%{$search}%")
                         ->orWhereHas('user', fn ($u) => $u->where('name', 'like', "%{$search}%"))
-                        ->orWhereHas('car', fn ($c) => $c->where('brand', 'like', "%{$search}%")->orWhere('model', 'like', "%{$search}%"));
+                        ->orWhereHas('car', fn ($c) => $c->withTrashed()->where('brand', 'like', "%{$search}%")->orWhere('name', 'like', "%{$search}%"));
                 });
             })
             ->latest('updated_at')

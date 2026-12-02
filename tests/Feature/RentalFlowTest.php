@@ -30,6 +30,7 @@ class RentalFlowTest extends TestCase
             'transmission' => 'automatic',
             'seats' => 7,
             'price_per_day' => 350000,
+            'denda_per_hari' => 100000,
             'image' => 'cars/avanza.jpg',
             'status' => 'available',
         ]);
@@ -49,15 +50,11 @@ class RentalFlowTest extends TestCase
         // Booking pertama sukses
         $response = $this->actingAs($customer1)->post(route('customer.rentals.store'), [
             'car_id' => $car->id,
-            'borrower_name' => 'Peminjam Satu',
-            'borrower_phone' => '081234567890',
             'service_type' => 'self_drive',
             'start_date' => $start,
             'end_date' => $end,
             'payment_method' => 'Transfer Bank',
-            'terms_accepted' => '1',
-            'ktp_image' => UploadedFile::fake()->image('ktp.jpg'),
-            'sim_image' => UploadedFile::fake()->image('sim.jpg'),
+            'terms_accepted' => '1', 'late_fee_accepted' => '1', 'pickup_type' => 'office',
             'proof_image' => UploadedFile::fake()->image('bukti.jpg'),
         ]);
 
@@ -70,15 +67,11 @@ class RentalFlowTest extends TestCase
         // Booking kedua di tanggal bertabrakan harus ditolak
         $conflictResponse = $this->actingAs($customer2)->post(route('customer.rentals.store'), [
             'car_id' => $car->id,
-            'borrower_name' => 'Peminjam Dua',
-            'borrower_phone' => '081234567891',
             'service_type' => 'self_drive',
             'start_date' => now()->addDays(2)->format('Y-m-d'),
             'end_date' => now()->addDays(4)->format('Y-m-d'),
             'payment_method' => 'Tunai',
-            'terms_accepted' => '1',
-            'ktp_image' => UploadedFile::fake()->image('ktp2.jpg'),
-            'sim_image' => UploadedFile::fake()->image('sim2.jpg'),
+            'terms_accepted' => '1', 'late_fee_accepted' => '1', 'pickup_type' => 'office',
         ]);
 
         $conflictResponse->assertSessionHasErrors('start_date');
@@ -121,7 +114,6 @@ class RentalFlowTest extends TestCase
         $this->actingAs($admin)->post(route('admin.rentals.return', $booking), [
             'actual_return_date' => now()->format('Y-m-d H:i:s'),
             'condition_description' => 'Kondisi baik.',
-            'late_fee_per_day' => 100000,
         ])->assertRedirect();
 
         $booking->refresh();
@@ -153,6 +145,7 @@ class RentalFlowTest extends TestCase
             'transmission' => 'automatic',
             'seats' => 5,
             'price_per_day' => 650000,
+            'denda_per_hari' => 200000,
             'status' => 'available',
             'image' => UploadedFile::fake()->image('civic.jpg'),
         ])->assertRedirect(route('admin.cars.index'));

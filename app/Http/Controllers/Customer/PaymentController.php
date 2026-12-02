@@ -49,6 +49,10 @@ class PaymentController extends Controller
             return back()->with('error', 'Pembayaran hanya dapat diunggah untuk booking berstatus pending.');
         }
 
+        if ($booking->isAwaitingDeliveryFee()) {
+            return back()->with('error', 'Ongkos antar masih menunggu konfirmasi Admin. Anda dapat membayar setelah nominal final ditetapkan.');
+        }
+
         $validated = $request->validate([
             'payment_method' => ['required', 'in:Transfer Bank,E-Wallet,Tunai'],
             'proof_image' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
@@ -70,7 +74,7 @@ class PaymentController extends Controller
             ['booking_id' => $booking->id],
             [
                 'payment_method' => $validated['payment_method'],
-                'amount' => $booking->total_price,
+                'amount' => (float) $booking->total_price + (float) $booking->deposit_amount,
                 'proof_image' => $proofPath,
                 'payment_status' => 'pending',
                 'paid_at' => now(),

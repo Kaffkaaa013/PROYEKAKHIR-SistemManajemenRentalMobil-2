@@ -5,12 +5,18 @@ namespace App\Http\Controllers\Customer;
 use App\Http\Controllers\Controller;
 use App\Models\Booking;
 use App\Models\Car;
+use App\Models\DeliveryZone;
 use App\Models\Payment;
 use App\Models\Setting;
+use App\Models\User;
+use App\Notifications\BookingStatusNotification;
+use App\Services\DeliveryFeeService;
 use App\Services\PublicStorageService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class RentalController extends Controller
@@ -51,7 +57,7 @@ class RentalController extends Controller
 
         // Jadwal booking aktif per mobil untuk ditampilkan ke user
         $bookedDates = Booking::query()
-            ->whereIn('booking_status', ['pending', 'confirmed', 'ongoing'])
+            ->activeSchedule()
             ->where('end_date', '>=', now())
             ->get(['car_id', 'start_date', 'end_date'])
             ->groupBy('car_id')
@@ -67,133 +73,173 @@ class RentalController extends Controller
             'driverFeePerDay' => (float) Setting::get('driver_fee_per_day'),
             'deadlineMinutes' => (int) Setting::get('payment_deadline_minutes'),
             'bankInfo' => (string) Setting::get('bank_info'),
+            'officeAddress' => (string) Setting::get('company_address'),
+            'deliveryZones' => DeliveryZone::active()->orderBy('name')->get(['id', 'name', 'fee']),
+            'outsideDeliveryMode' => (string) Setting::get('outside_delivery_mode'),
+            'outsideDeliveryFee' => (float) Setting::get('outside_delivery_fee'),
+            'depositAmount' => (float) Setting::get('deposit_amount'),
         ]);
     }
 
     /**
      * Simpan pemesanan mobil baru beserta data pembayaran awal.
-     * Total dihitung ulang di server; nilai dari klien tidak dipercaya.
+     * Total sewa, ongkos antar, dan tarif denda dihitung ulang di server; nominal dari klien tidak dipercaya.
      */
     public function store(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'car_id' => ['required', 'exists:cars,id'],
-            'borrower_name' => ['required', 'string', 'max:100'],
-            'borrower_phone' => ['required', 'string', 'max:20', 'regex:/^[0-9+\-\s()]{6,20}$/'],
+            'car_id' => ['required', Rule::exists('cars', 'id')->whereNull('deleted_at')],
             'start_date' => ['required', 'date', 'after_or_equal:' . now()->subMinutes(5)->toDateTimeString()],
             'end_date' => ['required', 'date', 'after:start_date'],
             'service_type' => ['required', 'in:self_drive,with_driver'],
-            'pickup_type' => ['nullable', 'in:office,delivery'],
-            'pickup_location' => ['nullable', 'string', 'max:150'],
+            'pickup_type' => ['required', 'in:office,delivery'],
+            'delivery_area' => ['nullable', 'required_if:pickup_type,delivery', 'in:' . DeliveryFeeService::AREA_JABODETABEK . ',' . DeliveryFeeService::AREA_OUTSIDE],
+            'delivery_zone_id' => ['nullable', 'required_if:delivery_area,' . DeliveryFeeService::AREA_JABODETABEK, Rule::exists('delivery_zones', 'id')->where('is_active', true)],
             'delivery_address' => ['nullable', 'required_if:pickup_type,delivery', 'string', 'max:500'],
-            'ktp_image' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
-            'sim_image' => ['nullable', 'required_if:service_type,self_drive', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'payment_method' => ['required', 'in:Transfer Bank,E-Wallet,Tunai'],
             'proof_image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'notes' => ['nullable', 'string', 'max:500'],
             'terms_accepted' => ['accepted'],
+            'late_fee_accepted' => ['accepted'],
         ], [
             'car_id.required' => 'Silakan pilih mobil terlebih dahulu.',
-            'borrower_name.required' => 'Nama peminjam wajib diisi.',
-            'borrower_phone.required' => 'Nomor kontak peminjam wajib diisi.',
-            'borrower_phone.regex' => 'Format nomor kontak tidak valid.',
             'start_date.after_or_equal' => 'Waktu pinjam tidak boleh di masa lalu.',
             'end_date.after' => 'Waktu kembali harus setelah waktu pinjam.',
             'service_type.required' => 'Pilih layanan sewa: Lepas Kunci atau Dengan Sopir.',
+            'pickup_type.required' => 'Pilih metode pengambilan: Di Kantor atau Diantar ke Lokasi.',
+            'delivery_area.required_if' => 'Pilih area pengantaran: Dalam atau Luar Jabodetabek.',
+            'delivery_zone_id.required_if' => 'Pilih wilayah pengantaran di Jabodetabek.',
+            'delivery_address.required_if' => 'Alamat pengantaran wajib diisi.',
             'payment_method.required' => 'Metode pembayaran wajib dipilih.',
             'proof_image.image' => 'Bukti pembayaran harus berupa gambar.',
             'proof_image.max' => 'Ukuran bukti pembayaran maksimal 2MB.',
-            'ktp_image.required' => 'Foto KTP wajib diunggah.',
-            'ktp_image.image' => 'Foto KTP harus berupa gambar.',
-            'sim_image.required_if' => 'Foto SIM A wajib diunggah untuk layanan Lepas Kunci.',
-            'sim_image.image' => 'Foto SIM harus berupa gambar.',
             'terms_accepted.accepted' => 'Anda harus menyetujui Kebijakan Privasi dan Syarat & Ketentuan untuk melanjutkan.',
+            'late_fee_accepted.accepted' => 'Anda harus menyetujui aturan denda keterlambatan untuk melanjutkan.',
         ]);
+
+        // Nama & nomor peminjam dikunci mengikuti profil; input dari klien tidak dipercaya.
+        $borrowerName = $request->user()->name;
+        $borrowerPhone = trim((string) $request->user()->phone);
+
+        if ($borrowerPhone === '') {
+            return back()->withInput()->withErrors([
+                'borrower_phone' => 'Nomor telepon di profil Anda masih kosong. Lengkapi dulu di Profil Saya.',
+            ]);
+        }
 
         Booking::expireOverdue();
 
-        $car = Car::findOrFail($validated['car_id']);
-
-        if ($car->status !== 'available') {
-            return back()->withInput()->withErrors([
-                'car_id' => 'Mobil ini sedang tidak tersedia untuk disewa.',
-            ]);
-        }
-
-        if (Booking::hasDateConflict($car->id, $validated['start_date'], $validated['end_date'])) {
-            return back()->withInput()->withErrors([
-                'start_date' => 'Mobil sudah dipesan pada rentang waktu tersebut. Silakan pilih waktu lain.',
-            ]);
-        }
-
         $withDriver = $validated['service_type'] === 'with_driver';
-        $pricing = Booking::calculatePricing($car, $validated['start_date'], $validated['end_date'], $withDriver);
+        $pickupType = $validated['pickup_type'];
+        $deposit = (float) Setting::get('deposit_amount');
+        $deadlineMinutes = (int) Setting::get('payment_deadline_minutes');
 
-        $proofPath = null;
-        if ($request->hasFile('proof_image')) {
-            $proofPath = PublicStorageService::store($request->file('proof_image'), 'payments');
-        }
+        // Titik penjemputan Di Kantor selalu alamat kantor dari server (kolom di form hanya tampilan terkunci).
+        $deliveryAddress = $pickupType === 'delivery' ? trim((string) ($validated['delivery_address'] ?? '')) : null;
+        $pickupLocation = $pickupType === 'office'
+            ? (string) Setting::get('company_address')
+            : Str::limit($deliveryAddress, 150, '');
 
-        $ktpPath = $request->hasFile('ktp_image')
-            ? PublicStorageService::store($request->file('ktp_image'), 'documents')
-            : null;
+        $delivery = DeliveryFeeService::resolve(
+            $pickupType,
+            $validated['delivery_area'] ?? null,
+            isset($validated['delivery_zone_id']) ? (int) $validated['delivery_zone_id'] : null,
+        );
 
-        $simPath = $request->hasFile('sim_image')
-            ? PublicStorageService::store($request->file('sim_image'), 'documents')
-            : null;
+        // Pengecekan ketersediaan + penyimpanan dalam satu transaksi dengan kunci baris mobil (anti double-booking).
+        $result = DB::transaction(function () use ($request, $validated, $withDriver, $pickupType, $pickupLocation, $deliveryAddress, $delivery, $deposit, $deadlineMinutes, $borrowerName, $borrowerPhone) {
+            $car = Car::whereKey($validated['car_id'])->lockForUpdate()->first();
 
-        $depositAmount = (float) (Setting::get('deposit_amount') ?? 300000);
-        $pickupType = $validated['pickup_type'] ?? 'office';
-        $deliveryFee = $pickupType === 'delivery' ? (float) (Setting::get('delivery_fee') ?? 50000) : 0;
-        $grandTotal = $pricing['total'] + $deliveryFee;
+            if (! $car || $car->status !== 'available') {
+                return ['error' => ['car_id' => 'Mobil ini sedang tidak tersedia untuk disewa.']];
+            }
 
-        $booking = DB::transaction(function () use ($request, $car, $validated, $pricing, $withDriver, $proofPath, $ktpPath, $simPath, $depositAmount, $pickupType, $deliveryFee, $grandTotal): Booking {
+            if (Booking::hasDateConflict($car->id, $validated['start_date'], $validated['end_date'])) {
+                return ['error' => ['start_date' => 'Mobil sudah dipesan pada rentang waktu tersebut. Silakan pilih waktu lain.']];
+            }
+
+            $pricing = Booking::calculatePricing($car, $validated['start_date'], $validated['end_date'], $withDriver);
+            $grandTotal = $pricing['total'] + $delivery['fee'];
+            $awaitingFee = $delivery['status'] === 'pending';
+
             $booking = Booking::create([
                 'user_id' => $request->user()->id,
                 'car_id' => $car->id,
-                'borrower_name' => $validated['borrower_name'],
-                'borrower_phone' => $validated['borrower_phone'],
+                'borrower_name' => $borrowerName,
+                'borrower_phone' => $borrowerPhone,
                 'start_date' => $validated['start_date'],
                 'end_date' => $validated['end_date'],
                 'total_days' => $pricing['days'],
                 'with_driver' => $withDriver,
                 'pickup_type' => $pickupType,
-                'pickup_location' => $validated['pickup_location'] ?? 'Kantor Pusat',
-                'delivery_address' => $validated['delivery_address'] ?? null,
+                'pickup_location' => $pickupLocation,
+                'delivery_address' => $deliveryAddress,
+                'delivery_area' => $delivery['area'],
+                'delivery_zone' => $delivery['zone'],
                 'driver_fee' => $pricing['driver_fee'],
-                'delivery_fee' => $deliveryFee,
+                'delivery_fee' => $delivery['fee'],
+                'delivery_fee_status' => $delivery['status'],
                 'total_price' => $grandTotal,
-                'deposit_amount' => $depositAmount,
+                'denda_per_hari' => $car->lateFeePerDay(),
+                'deposit_amount' => $deposit,
                 'deposit_status' => 'unpaid',
-                'ktp_image' => $ktpPath,
-                'sim_image' => $simPath,
                 'booking_status' => 'pending',
-                'payment_deadline' => now()->addMinutes((int) Setting::get('payment_deadline_minutes')),
+                // Ongkos menunggu Admin: tenggat bayar baru berjalan setelah Admin mengonfirmasi ongkos.
+                'payment_deadline' => $awaitingFee ? null : now()->addMinutes($deadlineMinutes),
                 'notes' => $validated['notes'] ?? null,
                 'terms_accepted_at' => now(),
+                'late_fee_accepted_at' => now(),
             ]);
+
+            // Bukti bayar hanya disimpan jika nominal sudah final dan metode bukan Tunai.
+            $proofPath = null;
+            if (! $awaitingFee && $validated['payment_method'] !== 'Tunai' && $request->hasFile('proof_image')) {
+                $proofPath = PublicStorageService::store($request->file('proof_image'), 'payments');
+            }
 
             Payment::create([
                 'booking_id' => $booking->id,
                 'payment_method' => $validated['payment_method'],
-                'amount' => $grandTotal + $depositAmount,
+                'amount' => $grandTotal + $deposit,
                 'proof_image' => $proofPath,
                 'payment_status' => 'pending',
                 'paid_at' => $proofPath ? now() : null,
             ]);
 
-            return $booking;
+            return ['booking' => $booking];
         });
 
-        \App\Models\User::whereIn('role', [\App\Models\User::ROLE_ADMIN, \App\Models\User::ROLE_STAFF])
+        if (isset($result['error'])) {
+            return back()->withInput()->withErrors($result['error']);
+        }
+
+        /** @var Booking $booking */
+        $booking = $result['booking'];
+
+        User::whereIn('role', [User::ROLE_ADMIN, User::ROLE_STAFF])
             ->each(function ($staff) use ($booking) {
-                $staff->notify(new \App\Notifications\BookingStatusNotification(
+                $staff->notify(new BookingStatusNotification(
                     'Booking Baru Masuk',
                     "Booking #{$booking->id} oleh {$booking->borrower_name} menunggu verifikasi.",
                     route('admin.rentals.show', $booking),
                     'info'
                 ));
             });
+
+        if ($booking->isAwaitingDeliveryFee()) {
+            User::where('role', User::ROLE_ADMIN)->each(function ($admin) use ($booking) {
+                $admin->notify(new BookingStatusNotification(
+                    'Ongkos Antar Perlu Dikonfirmasi',
+                    "Booking #{$booking->id} diantar ke luar Jabodetabek. Mohon input ongkos antar agar customer dapat membayar.",
+                    route('admin.rentals.show', $booking),
+                    'warning'
+                ));
+            });
+
+            return redirect()
+                ->route('customer.rentals.show', $booking)
+                ->with('success', 'Booking dibuat. Ongkos antar ke luar Jabodetabek menunggu konfirmasi Admin; Anda dapat membayar setelah ongkos dikonfirmasi.');
+        }
 
         return redirect()
             ->route('customer.rentals.show', $booking)
@@ -265,7 +311,7 @@ class RentalController extends Controller
                 'return_status'         => $existingReturn->return_status ?? 'pending',
                 'late_days'             => $existingReturn->late_days ?? 0,
                 'late_fee'              => $existingReturn->late_fee ?? 0,
-                'damage_fee'            => $existingReturn->damage_fee ?? 0,
+                'denda_kerusakan'       => $existingReturn->denda_kerusakan ?? 0,
                 'total_fine'            => $existingReturn->total_fine ?? 0,
             ]
         );

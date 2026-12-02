@@ -69,7 +69,7 @@
             <div class="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3">
                 <div class="rounded-xl bg-slate-50 p-4">
                     <p class="font-semibold text-slate-900">Kantor Pusat (Gratis)</p>
-                    <p class="mt-1 text-xs text-slate-600">Jl. Merdeka No. 123, Jakarta Pusat. Buka setiap hari 07:00 - 22:00 WIB.</p>
+                    <p class="mt-1 text-xs text-slate-600">{{ \App\Models\Setting::get('company_address') }}. {{ \App\Models\Setting::get('company_hours') }}.</p>
                 </div>
                 <div class="rounded-xl bg-slate-50 p-4">
                     <p class="font-semibold text-slate-900">Bandara & Stasiun Utama</p>

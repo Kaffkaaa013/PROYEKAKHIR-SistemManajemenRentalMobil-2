@@ -17,6 +17,7 @@ class CarCatalogController extends Controller
     public function index(Request $request): View
     {
         $query = Car::with(['category', 'images'])
+            ->visibleToCustomers()
             ->withAvg('reviews', 'rating')
             ->withCount('reviews');
 
@@ -24,8 +25,7 @@ class CarCatalogController extends Controller
             $search = $request->string('search')->trim();
             $query->where(function ($q) use ($search) {
                 $q->where('brand', 'like', "%{$search}%")
-                    ->orWhere('model', 'like', "%{$search}%")
-                    ->orWhere('license_plate', 'like', "%{$search}%");
+                    ->orWhere('name', 'like', "%{$search}%");
             });
         }
 
@@ -64,6 +64,9 @@ class CarCatalogController extends Controller
      */
     public function show(Car $car, Request $request): View
     {
+        // Mobil Maintenance tidak ditampilkan ke customer/publik.
+        abort_if($car->status === 'maintenance', 404);
+
         $car->load(['category', 'images'])->loadAvg('reviews', 'rating')->loadCount('reviews');
 
         $reviews = $car->reviews()

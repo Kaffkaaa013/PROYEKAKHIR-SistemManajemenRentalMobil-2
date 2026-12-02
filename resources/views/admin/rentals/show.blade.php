@@ -96,6 +96,43 @@
                         <span class="font-bold text-slate-800">{{ $booking->with_driver ? 'Dengan Sopir (+Rp ' . number_format($booking->driver_fee, 0, ',', '.') . ')' : 'Lepas Kunci' }}</span>
                     </div>
                 </div>
+                <div class="pt-3 border-t border-slate-100 text-xs space-y-1">
+                    <span class="text-slate-400 block">Pengambilan</span>
+                    <span class="font-bold text-slate-800">
+                        {{ $booking->pickup_type === 'delivery' ? 'Diantar ke Lokasi' . ($booking->delivery_zone ? ' - ' . $booking->delivery_zone : '') : 'Di Kantor' }}
+                    </span>
+                    <span class="block text-slate-600">{{ $booking->pickup_type === 'delivery' ? $booking->delivery_address : $booking->pickup_location }}</span>
+                    <span class="block text-slate-600">
+                        Ongkos antar:
+                        @if ($booking->isAwaitingDeliveryFee())
+                            <strong class="text-amber-600">menunggu konfirmasi Admin</strong>
+                        @else
+                            <strong>Rp {{ number_format($booking->delivery_fee, 0, ',', '.') }}</strong>
+                        @endif
+                    </span>
+                    @if ($booking->denda_per_hari)
+                        <span class="block text-slate-600">Tarif denda keterlambatan: <strong class="text-rose-600">Rp {{ number_format($booking->denda_per_hari, 0, ',', '.') }} / hari</strong></span>
+                    @endif
+                </div>
+
+                @if ($booking->delivery_area === 'luar_jabodetabek' && $booking->booking_status === 'pending' && auth()->user()->isAdmin())
+                    <form action="{{ route('admin.rentals.delivery-fee', $booking) }}" method="POST" class="p-4 rounded-xl border border-amber-200 bg-amber-50 flex flex-wrap items-end gap-3">
+                        @csrf
+                        <div>
+                            <label for="delivery_fee" class="block text-xs font-bold text-amber-900 uppercase mb-1">Tetapkan Ongkos Antar Luar Jabodetabek (Rp)</label>
+                            <input type="number" name="delivery_fee" id="delivery_fee" min="0" step="1000" required
+                                value="{{ old('delivery_fee', (int) $booking->delivery_fee ?: '') }}"
+                                class="px-3.5 py-2.5 border border-amber-300 rounded-xl text-sm bg-white">
+                            @error('delivery_fee') <p class="text-xs text-rose-600 mt-1">{{ $message }}</p> @enderror
+                        </div>
+                        <button type="submit" class="px-4 py-2.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-xl cursor-pointer">
+                            {{ $booking->isAwaitingDeliveryFee() ? 'Konfirmasi Ongkos' : 'Perbarui Ongkos' }}
+                        </button>
+                    </form>
+                @elseif ($booking->isAwaitingDeliveryFee())
+                    <p class="text-[11px] text-amber-700">Ongkos antar luar Jabodetabek menunggu penetapan Admin sebelum customer dapat membayar.</p>
+                @endif
+
                 @if ($booking->payment_deadline && $booking->booking_status === 'pending')
                     <p class="text-[11px] text-amber-700">Tenggat bayar: {{ $booking->payment_deadline->format('d M Y, H:i') }}</p>
                 @endif
@@ -114,6 +151,7 @@
                         ? $rawCondition
                         : '';
                     $prefilledCondition = old('condition_description', $customerCondition);
+                    $ratePerDay = $booking->denda_per_hari > 0 ? (float) $booking->denda_per_hari : $booking->car->lateFeePerDay();
                 @endphp
 
                 <div class="bg-white rounded-2xl border border-indigo-200 p-6 shadow-sm">
@@ -133,25 +171,36 @@
                         @csrf
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div>
-                                <label for="actual_return_date" class="block text-xs font-bold text-slate-700 uppercase mb-1">Waktu Pengembalian Aktual *</label>
+                                <label for="actual_return_date" class="block text-xs font-bold text-slate-700 uppercase mb-1">Tanggal Pengembalian Aktual *</label>
                                 <input type="datetime-local" name="actual_return_date" id="actual_return_date"
+                                    min="{{ $booking->start_date->format('Y-m-d\TH:i') }}"
+                                    data-end="{{ $booking->end_date->format('Y-m-d\TH:i') }}" data-rate="{{ $ratePerDay ?? 0 }}"
                                     value="{{ old('actual_return_date', now()->format('Y-m-d\TH:i')) }}" required
                                     class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm">
                             </div>
-                            <div>
-                                <label for="late_fee_per_day" class="block text-xs font-bold text-slate-700 uppercase mb-1">Tarif Telat / Hari (Rp) <span class="text-slate-400 normal-case font-normal">opsional</span></label>
-                                <input type="number" name="late_fee_per_day" id="late_fee_per_day" min="0"
-                                    value="{{ old('late_fee_per_day') }}" placeholder="Kosongkan = pakai pengaturan sistem"
-                                    class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm">
-                                <span class="text-[10px] text-slate-400">Denda otomatis dihitung jika melewati {{ $booking->end_date->format('d M Y H:i') }}</span>
+                            <div class="p-3 rounded-xl bg-rose-50 border border-rose-100 text-xs text-rose-800">
+                                <span class="block font-bold uppercase text-[11px]">Tarif denda mobil ini</span>
+                                <span class="text-sm font-black">Rp {{ number_format($ratePerDay, 0, ',', '.') }} / hari</span>
+                                <span id="lateFeePreview" class="block mt-1 text-[11px]"></span>
+                                <span class="block text-[10px] text-rose-600/80">Dihitung otomatis oleh sistem dari selisih hari setelah {{ $booking->end_date->format('d M Y H:i') }}.</span>
                             </div>
                         </div>
 
-                        <div>
-                            <label for="damage_fee" class="block text-xs font-bold text-slate-700 uppercase mb-1">Denda Kerusakan (Rp)</label>
-                            <input type="number" name="damage_fee" id="damage_fee" min="0"
-                                value="{{ old('damage_fee', $existingReturn->damage_fee ?? 0) }}"
-                                class="w-full sm:w-1/2 px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label for="denda_kerusakan" class="block text-xs font-bold text-slate-700 uppercase mb-1">Denda Kerusakan (Rp)</label>
+                                <input type="number" name="denda_kerusakan" id="denda_kerusakan" min="0" step="1000"
+                                    value="{{ old('denda_kerusakan', (int) ($existingReturn->denda_kerusakan ?? 0)) }}"
+                                    class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm">
+                                @error('denda_kerusakan') <p class="text-xs text-rose-600 mt-1">{{ $message }}</p> @enderror
+                            </div>
+                            <div>
+                                <label for="catatan_kerusakan" class="block text-xs font-bold text-slate-700 uppercase mb-1">Keterangan Kerusakan <span class="text-slate-400 normal-case font-normal">(wajib jika ada denda)</span></label>
+                                <textarea name="catatan_kerusakan" id="catatan_kerusakan" rows="2" maxlength="1000"
+                                    placeholder="Contoh: Lecet bumper depan, spion kiri patah."
+                                    class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm resize-none">{{ old('catatan_kerusakan', $existingReturn->catatan_kerusakan ?? '') }}</textarea>
+                                @error('catatan_kerusakan') <p class="text-xs text-rose-600 mt-1">{{ $message }}</p> @enderror
+                            </div>
                         </div>
 
                         <div>
@@ -201,7 +250,7 @@
                         </div>
                         <div>
                             <span class="text-slate-400 block">Denda Kerusakan</span>
-                            <span class="font-bold">Rp {{ number_format($booking->carReturn->damage_fee, 0, ',', '.') }}</span>
+                            <span class="font-bold">Rp {{ number_format($booking->carReturn->denda_kerusakan, 0, ',', '.') }}</span>
                         </div>
                         <div>
                             <span class="text-slate-400 block">Total Denda</span>
@@ -215,6 +264,9 @@
                             </div>
                         @endif
                     </div>
+                    @if ($booking->carReturn->catatan_kerusakan)
+                        <p class="text-xs text-rose-700 pb-2"><strong>Keterangan Kerusakan:</strong> {{ $booking->carReturn->catatan_kerusakan }}</p>
+                    @endif
                     <p class="text-xs text-slate-600 pt-3 border-t border-slate-100">
                         <strong class="text-slate-800">Kondisi Mobil Saat Kembali:</strong> {{ $booking->carReturn->condition_description }}
                     </p>
@@ -306,3 +358,24 @@
         </div>
     </div>
 @endsection
+
+@push('scripts')
+<script>
+    // Pratinjau saja; denda final dihitung ulang oleh server saat pengembalian disimpan.
+    (function () {
+        const input = document.getElementById('actual_return_date');
+        const out = document.getElementById('lateFeePreview');
+        if (!input || !out) return;
+        function render() {
+            const end = new Date(input.dataset.end);
+            const actual = new Date(input.value);
+            const rate = parseFloat(input.dataset.rate || 0);
+            if (isNaN(actual) || actual <= end) { out.textContent = 'Tepat waktu: denda keterlambatan Rp 0'; return; }
+            const days = Math.max(1, Math.ceil((actual - end) / 86400000));
+            out.textContent = 'Terlambat ' + days + ' hari = Rp ' + (days * rate).toLocaleString('id-ID') + ' (pratinjau)';
+        }
+        input.addEventListener('input', render);
+        render();
+    })();
+</script>
+@endpush

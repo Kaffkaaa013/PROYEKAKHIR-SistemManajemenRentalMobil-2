@@ -87,6 +87,12 @@
                     <input type="number" name="price_per_day" id="price_per_day" value="{{ old('price_per_day') }}" required min="0" step="1000" placeholder="350000"
                         class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm">
                 </div>
+                <div>
+                    <label for="denda_per_hari" class="block text-xs font-bold text-slate-700 uppercase mb-1">Denda Keterlambatan per Hari (Rp) *</label>
+                    <input type="number" name="denda_per_hari" id="denda_per_hari" value="{{ old('denda_per_hari', 100000) }}" required min="0" step="1000" placeholder="100000"
+                        class="w-full px-3.5 py-2.5 border border-slate-200 rounded-xl text-sm">
+                    <span class="text-[10px] text-slate-400">Dikenakan per hari keterlambatan pengembalian untuk mobil ini.</span>
+                </div>
             </div>
 
             <div>

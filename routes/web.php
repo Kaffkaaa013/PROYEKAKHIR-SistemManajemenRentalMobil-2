@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\CarController as AdminCarController;
+use App\Http\Controllers\Admin\CarReportController as AdminCarReportController;
 use App\Http\Controllers\Admin\CategoryController as AdminCategoryController;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\FineController as AdminFineController;
@@ -67,6 +68,20 @@ Route::middleware('auth')->group(function () {
 Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/dashboard', [AdminDashboardController::class, 'index'])->name('dashboard');
 
+    // Data master armada: mobil, kategori, driver (khusus admin)
+    Route::resource('cars', AdminCarController::class)->except(['show']);
+    Route::resource('categories', AdminCategoryController::class)->only(['index', 'store', 'update', 'destroy']);
+    Route::resource('drivers', \App\Http\Controllers\Admin\DriverController::class)->only(['index', 'store', 'update', 'destroy']);
+    Route::patch('/drivers/{driver}/toggle-status', [\App\Http\Controllers\Admin\DriverController::class, 'toggleStatus'])->name('drivers.toggle-status');
+
+    // Laporan mobil bermasalah: daftar & penyelesaian (admin saja)
+    Route::get('/car-reports', [AdminCarReportController::class, 'index'])->name('car-reports.index');
+    Route::post('/car-reports/{report}/resolve', [AdminCarReportController::class, 'resolve'])->name('car-reports.resolve');
+
+    // Perubahan status manual & penetapan ongkos antar: admin saja (staff diblokir di backend)
+    Route::patch('/bookings/{booking}/status', [AdminRentalController::class, 'updateStatus'])->name('bookings.status');
+    Route::post('/rentals/{booking}/delivery-fee', [AdminRentalController::class, 'setDeliveryFee'])->name('rentals.delivery-fee');
+
     // Manajemen akun (admin, staff, customer)
     Route::resource('users', AdminUserController::class)->except(['show']);
 
@@ -82,17 +97,13 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
 
 /*
 |--------------------------------------------------------------------------
-| Petugas (staff) & Admin (role:admin,staff)
+| Operasional pelanggan: Petugas (staff) & Admin (role:admin,staff)
+| Booking, serah terima, pengembalian, verifikasi pembayaran & denda.
+| Data master (mobil, kategori, driver), akun, laporan, pengaturan = admin saja.
 | Nama route tetap "admin.*" agar view yang sudah ada tidak berubah.
 |--------------------------------------------------------------------------
 */
 Route::middleware(['auth', 'role:admin,staff'])->prefix('admin')->name('admin.')->group(function () {
-    // CRUD Mobil & Kategori
-    Route::resource('cars', AdminCarController::class)->except(['show']);
-    Route::resource('categories', AdminCategoryController::class)->only(['index', 'store', 'update', 'destroy']);
-    Route::resource('drivers', \App\Http\Controllers\Admin\DriverController::class)->only(['index', 'store', 'update', 'destroy']);
-    Route::patch('/drivers/{driver}/toggle-status', [\App\Http\Controllers\Admin\DriverController::class, 'toggleStatus'])->name('drivers.toggle-status');
-
     // Kelola Booking, Serah Terima, dan Pengembalian
     Route::get('/rentals', [AdminRentalController::class, 'index'])->name('rentals.index');
     Route::get('/rentals/create', [AdminRentalController::class, 'create'])->name('rentals.create');
@@ -101,7 +112,10 @@ Route::middleware(['auth', 'role:admin,staff'])->prefix('admin')->name('admin.')
     Route::post('/rentals/{booking}/handover', [AdminRentalController::class, 'handover'])->name('rentals.handover');
     Route::post('/rentals/{booking}/return', [AdminRentalController::class, 'returnCar'])->name('rentals.return');
     Route::post('/rentals/{booking}/cancel', [AdminRentalController::class, 'cancel'])->name('rentals.cancel');
-    Route::patch('/bookings/{booking}/status', [AdminRentalController::class, 'updateStatus'])->name('bookings.status');
+
+    // Lapor mobil bermasalah / butuh servis (petugas -> admin)
+    Route::get('/car-reports/create', [AdminCarReportController::class, 'create'])->name('car-reports.create');
+    Route::post('/car-reports', [AdminCarReportController::class, 'store'])->name('car-reports.store');
 
     // Verifikasi Pembayaran
     Route::get('/payments', [AdminPaymentController::class, 'index'])->name('payments.index');

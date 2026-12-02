@@ -7,10 +7,11 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class Car extends Model
 {
-    use HasFactory;
+    use HasFactory, SoftDeletes;
 
     /**
      * The table associated with the model.
@@ -33,6 +34,7 @@ class Car extends Model
         'transmission',
         'seats',
         'price_per_day',
+        'denda_per_hari',
         'image',
         'description',
         'status',
@@ -49,6 +51,7 @@ class Car extends Model
             'year' => 'integer',
             'seats' => 'integer',
             'price_per_day' => 'decimal:2',
+            'denda_per_hari' => 'decimal:2',
         ];
     }
 
@@ -77,6 +80,35 @@ class Car extends Model
         $avg = $this->reviews_avg_rating ?? $this->reviews()->avg('rating');
 
         return $avg === null ? null : round((float) $avg, 1);
+    }
+
+    /**
+     * Tarif denda keterlambatan per hari untuk mobil ini.
+     * Jika belum diisi (<= 0) memakai tarif cadangan dari pengaturan sistem.
+     */
+    public function lateFeePerDay(): float
+    {
+        $rate = (float) $this->denda_per_hari;
+
+        return $rate > 0 ? $rate : (float) Setting::get('late_fee_per_day');
+    }
+
+    /**
+     * Mobil yang boleh tampil di halaman Customer (Maintenance disembunyikan).
+     */
+    public function scopeVisibleToCustomers($query)
+    {
+        return $query->where('status', '!=', 'maintenance');
+    }
+
+    /**
+     * Laporan masalah/servis untuk mobil ini.
+     *
+     * @return HasMany<CarReport, $this>
+     */
+    public function reports(): HasMany
+    {
+        return $this->hasMany(CarReport::class);
     }
 
     /**

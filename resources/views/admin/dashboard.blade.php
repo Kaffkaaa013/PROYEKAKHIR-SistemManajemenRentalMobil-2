@@ -18,6 +18,27 @@
         </div>
     </div>
 
+    {{-- Laporan Mobil Bermasalah dari Petugas --}}
+    @if ($openReportsCount > 0)
+        <div class="mb-8 bg-amber-50 border border-amber-200 rounded-2xl p-5">
+            <div class="flex items-center justify-between gap-3 mb-3">
+                <h2 class="text-sm font-bold text-amber-900 uppercase tracking-wider flex items-center gap-2">
+                    <i data-lucide="wrench" class="w-4 h-4"></i> {{ $openReportsCount }} Laporan Mobil Bermasalah Menunggu Tindak Lanjut
+                </h2>
+                <a href="{{ route('admin.car-reports.index') }}" class="text-xs font-bold text-amber-800 hover:underline">Lihat semua</a>
+            </div>
+            <div class="space-y-2">
+                @foreach ($openReports as $r)
+                    <a href="{{ route('admin.car-reports.index') }}" class="block bg-white rounded-xl border border-amber-100 px-4 py-2.5 text-xs hover:shadow-sm">
+                        <strong>{{ $r->car->brand }} {{ $r->car->name }}</strong> <span class="font-mono text-slate-500">{{ $r->car->plate_number }}</span>
+                        <span class="text-slate-500">&middot; {{ \App\Models\CarReport::ISSUE_TYPES[$r->issue_type] ?? $r->issue_type }} &middot; {{ $r->reporter->name ?? '-' }} &middot; {{ $r->created_at->diffForHumans() }}</span>
+                        <span class="block text-slate-600 mt-0.5">{{ \Illuminate\Support\Str::limit($r->description, 140) }}</span>
+                    </a>
+                @endforeach
+            </div>
+        </div>
+    @endif
+
     {{-- Statistik Utama --}}
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-8">
         {{-- Total Mobil --}}

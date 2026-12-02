@@ -67,7 +67,7 @@ class ReportController extends Controller
                         $b->booking_status,
                         $b->payment->payment_status ?? '-',
                         (float) ($b->carReturn->late_fee ?? 0),
-                        (float) ($b->carReturn->damage_fee ?? 0),
+                        (float) ($b->carReturn->denda_kerusakan ?? 0),
                         (float) ($b->carReturn->total_fine ?? 0),
                         $b->carReturn->fine_status ?? '-',
                     ]);

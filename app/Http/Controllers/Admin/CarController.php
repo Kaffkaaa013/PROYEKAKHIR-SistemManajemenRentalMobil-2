@@ -46,7 +46,8 @@ class CarController extends Controller
             'year' => ['required', 'integer', 'min:1990', 'max:' . (date('Y') + 1)],
             'transmission' => ['required', 'in:manual,automatic'],
             'seats' => ['required', 'integer', 'min:2', 'max:20'],
-            'price_per_day' => ['required', 'numeric', 'min:0'],
+            'price_per_day' => ['required', 'numeric', 'min:0', 'max:100000000'],
+            'denda_per_hari' => ['required', 'numeric', 'min:0', 'max:100000000'],
             'status' => ['required', 'in:available,unavailable,maintenance'],
             'description' => ['nullable', 'string', 'max:1000'],
             'image' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
@@ -94,7 +95,8 @@ class CarController extends Controller
             'year' => ['required', 'integer', 'min:1990', 'max:' . (date('Y') + 1)],
             'transmission' => ['required', 'in:manual,automatic'],
             'seats' => ['required', 'integer', 'min:2', 'max:20'],
-            'price_per_day' => ['required', 'numeric', 'min:0'],
+            'price_per_day' => ['required', 'numeric', 'min:0', 'max:100000000'],
+            'denda_per_hari' => ['required', 'numeric', 'min:0', 'max:100000000'],
             'status' => ['required', 'in:available,unavailable,maintenance'],
             'description' => ['nullable', 'string', 'max:1000'],
             'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
@@ -128,17 +130,13 @@ class CarController extends Controller
      */
     public function destroy(Car $car): RedirectResponse
     {
-        if ($car->bookings()->exists()) {
-            return back()->with('error', 'Mobil tidak dapat dihapus karena sudah memiliki riwayat booking. Ubah status menjadi unavailable jika tidak disewakan.');
+        if ($car->bookings()->activeSchedule()->exists()) {
+            return back()->with('error', 'Mobil tidak dapat dihapus karena masih memiliki booking aktif (pending/confirmed/ongoing).');
         }
 
-        PublicStorageService::delete($car->image);
-        foreach ($car->images as $img) {
-            PublicStorageService::delete($img->image_path);
-        }
-
+        // Soft delete: riwayat transaksi lama tetap utuh; foto tidak dihapus agar invoice lama tetap menampilkan mobil.
         $car->delete();
 
-        return redirect()->route('admin.cars.index')->with('success', 'Data mobil berhasil dihapus.');
+        return redirect()->route('admin.cars.index')->with('success', 'Mobil dihapus dari katalog. Riwayat transaksinya tetap tersimpan.');
     }
 }

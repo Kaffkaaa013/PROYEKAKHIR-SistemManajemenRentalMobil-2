@@ -30,7 +30,7 @@ class PaymentController extends Controller
                 $q->whereHas('booking', function ($b) use ($search) {
                     $b->where('borrower_name', 'like', "%{$search}%")
                         ->orWhereHas('user', fn ($u) => $u->where('name', 'like', "%{$search}%"))
-                        ->orWhereHas('car', fn ($c) => $c->where('brand', 'like', "%{$search}%")->orWhere('model', 'like', "%{$search}%"));
+                        ->orWhereHas('car', fn ($c) => $c->withTrashed()->where('brand', 'like', "%{$search}%")->orWhere('name', 'like', "%{$search}%"));
                 });
             })
             ->when($date, fn ($q) => $q->whereDate('created_at', $date))
@@ -52,6 +52,10 @@ class PaymentController extends Controller
 
         if ($payment->booking && $payment->booking->booking_status === 'cancelled') {
             return back()->with('error', 'Booking ini sudah dibatalkan, pembayaran tidak dapat diverifikasi.');
+        }
+
+        if ($payment->booking?->isAwaitingDeliveryFee()) {
+            return back()->with('error', 'Ongkos antar booking ini belum dikonfirmasi Admin. Nominal pembayaran belum final.');
         }
 
         DB::transaction(function () use ($payment): void {

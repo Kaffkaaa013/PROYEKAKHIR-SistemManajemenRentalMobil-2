@@ -38,7 +38,7 @@
                         </td>
                         <td class="px-4 py-3">{{ $fine->booking->user->name }}</td>
                         <td class="px-4 py-3 text-right">Rp {{ number_format($fine->late_fee, 0, ',', '.') }}</td>
-                        <td class="px-4 py-3 text-right">Rp {{ number_format($fine->damage_fee, 0, ',', '.') }}</td>
+                        <td class="px-4 py-3 text-right">Rp {{ number_format($fine->denda_kerusakan, 0, ',', '.') }}</td>
                         <td class="px-4 py-3 text-right font-bold text-rose-600">Rp {{ number_format($fine->total_fine, 0, ',', '.') }}</td>
                         <td class="px-4 py-3">
                             @if ($fine->fine_proof_image)

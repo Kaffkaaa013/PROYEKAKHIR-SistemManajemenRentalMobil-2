@@ -73,6 +73,29 @@
                     </div>
                 </div>
 
+                <div class="mt-4 pt-4 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                    <div class="sm:col-span-2">
+                        <span class="text-slate-400 block">Pengambilan</span>
+                        <span class="font-bold text-slate-800">
+                            {{ $booking->pickup_type === 'delivery' ? 'Diantar ke Lokasi' . ($booking->delivery_zone ? ' - ' . $booking->delivery_zone : '') : 'Di Kantor' }}
+                        </span>
+                        <span class="block text-slate-600 mt-0.5">{{ $booking->pickup_type === 'delivery' ? $booking->delivery_address : $booking->pickup_location }}</span>
+                    </div>
+                    <div>
+                        <span class="text-slate-400 block">Ongkos Antar</span>
+                        @if ($booking->isAwaitingDeliveryFee())
+                            <span class="font-bold text-amber-600">Menunggu konfirmasi Admin</span>
+                        @else
+                            <span class="font-bold text-slate-800">Rp {{ number_format($booking->delivery_fee, 0, ',', '.') }}</span>
+                        @endif
+                    </div>
+                    @if ($booking->denda_per_hari)
+                        <div class="sm:col-span-3 text-slate-600">
+                            Denda keterlambatan disetujui: <strong class="text-rose-600">Rp {{ number_format($booking->denda_per_hari, 0, ',', '.') }} / hari</strong>
+                        </div>
+                    @endif
+                </div>
+
                 @if ($booking->notes)
                     <div class="mt-4 pt-4 border-t border-slate-100 text-xs text-slate-600">
                         <strong class="text-slate-700">Catatan:</strong> {{ $booking->notes }}
@@ -102,7 +125,7 @@
                         </div>
                         <div>
                             <span class="text-slate-400 block">Denda Kerusakan</span>
-                            <span class="font-bold {{ $ret->damage_fee > 0 ? 'text-rose-600' : 'text-emerald-600' }}">Rp {{ number_format($ret->damage_fee, 0, ',', '.') }}</span>
+                            <span class="font-bold {{ $ret->denda_kerusakan > 0 ? 'text-rose-600' : 'text-emerald-600' }}">Rp {{ number_format($ret->denda_kerusakan, 0, ',', '.') }}</span>
                         </div>
                         <div>
                             <span class="text-slate-400 block">Total Denda</span>
@@ -117,6 +140,9 @@
                             </div>
                         @endif
                     </div>
+                    @if ($ret->catatan_kerusakan)
+                        <p class="mt-3 text-xs text-rose-700"><strong>Keterangan Kerusakan:</strong> {{ $ret->catatan_kerusakan }}</p>
+                    @endif
                     <p class="mt-3 text-xs text-slate-600"><strong>Kondisi:</strong> {{ $ret->condition_description }}</p>
 
                     @if ($ret->hasOutstandingFine())
@@ -256,6 +282,12 @@
                 @endif
             @endif
 
+            @if ($booking->booking_status === 'pending' && $booking->isAwaitingDeliveryFee())
+                <div class="mb-5 p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800">
+                    <strong>Menunggu konfirmasi ongkos antar.</strong> Pengantaran ke luar Jabodetabek ditetapkan oleh Admin. Anda akan diberi notifikasi dan dapat membayar setelah nominal final ditetapkan; tenggat bayar baru berjalan saat itu.
+                </div>
+            @endif
+
             @if ($booking->booking_status === 'pending' && $booking->payment_deadline)
                 <div class="mb-5 p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800">
                     Bayar sebelum <strong>{{ $booking->payment_deadline->format('d M Y, H:i') }}</strong>
@@ -272,7 +304,7 @@
                 </div>
             @endif
 
-            @if ($booking->booking_status === 'pending' && (! $booking->payment || $booking->payment->payment_status !== 'verified'))
+            @if ($booking->booking_status === 'pending' && ! $booking->isAwaitingDeliveryFee() && (! $booking->payment || $booking->payment->payment_status !== 'verified'))
                 <form action="{{ route('customer.payments.store', $booking) }}" method="POST" enctype="multipart/form-data" class="space-y-3 pt-4 border-t border-slate-100">
                     @csrf
                     <div>

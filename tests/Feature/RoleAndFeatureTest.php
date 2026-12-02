@@ -26,7 +26,7 @@ class RoleAndFeatureTest extends TestCase
         return Car::create([
             'category_id' => $category->id, 'name' => 'Avanza', 'brand' => 'Toyota',
             'plate_number' => 'AB 1 CD', 'year' => 2024, 'transmission' => 'automatic',
-            'seats' => 7, 'price_per_day' => 350000, 'image' => 'cars/avanza.jpg', 'status' => 'available',
+            'seats' => 7, 'price_per_day' => 350000, 'denda_per_hari' => 100000, 'image' => 'cars/avanza.jpg', 'status' => 'available',
         ]);
     }
 
@@ -60,8 +60,15 @@ class RoleAndFeatureTest extends TestCase
             $this->actingAs($customer)->get($url)->assertForbidden();
         }
 
-        // Staff & admin
-        foreach (['/admin/cars', '/admin/rentals', '/admin/payments', '/admin/fines'] as $url) {
+        // Data master: admin saja (petugas tidak boleh)
+        foreach (['/admin/cars', '/admin/categories', '/admin/drivers'] as $url) {
+            $this->actingAs($admin)->get($url)->assertOk();
+            $this->actingAs($staff)->get($url)->assertForbidden();
+            $this->actingAs($customer)->get($url)->assertForbidden();
+        }
+
+        // Operasional pelanggan: staff & admin
+        foreach (['/admin/rentals', '/admin/payments', '/admin/fines'] as $url) {
             $this->actingAs($admin)->get($url)->assertOk();
             $this->actingAs($staff)->get($url)->assertOk();
             $this->actingAs($customer)->get($url)->assertForbidden();
@@ -105,13 +112,11 @@ class RoleAndFeatureTest extends TestCase
 
         $this->actingAs($customer)->post(route('customer.rentals.store'), [
             'car_id' => $car->id,
-            'borrower_name' => 'Budi', 'borrower_phone' => '08123456789',
             'service_type' => 'with_driver',
             'start_date' => now()->addDay()->format('Y-m-d\TH:i'),
             'end_date' => now()->addDays(3)->format('Y-m-d\TH:i'),
             'payment_method' => 'Transfer Bank',
-            'terms_accepted' => '1',
-            'ktp_image' => UploadedFile::fake()->image('ktp.jpg'),
+            'terms_accepted' => '1', 'late_fee_accepted' => '1', 'pickup_type' => 'office',
             'total_price' => 1, // manipulasi klien harus diabaikan
         ])->assertSessionHasNoErrors();
 
@@ -124,7 +129,7 @@ class RoleAndFeatureTest extends TestCase
         $this->assertEquals((float) $booking->total_price + (float) $booking->deposit_amount, (float) $booking->payment->amount);
     }
 
-    public function test_borrower_fields_and_service_type_are_required(): void
+    public function test_service_type_is_required(): void
     {
         $customer = User::factory()->create(['role' => 'customer']);
         $car = $this->car();
@@ -134,7 +139,69 @@ class RoleAndFeatureTest extends TestCase
             'start_date' => now()->addDay()->format('Y-m-d\TH:i'),
             'end_date' => now()->addDays(2)->format('Y-m-d\TH:i'),
             'payment_method' => 'Tunai',
-        ])->assertSessionHasErrors(['borrower_name', 'borrower_phone', 'service_type']);
+        ])->assertSessionHasErrors(['service_type']);
+    }
+
+    public function test_borrower_name_and_phone_are_locked_to_profile(): void
+    {
+        $customer = User::factory()->create(['role' => 'customer', 'name' => 'Siti Profil', 'phone' => '081200000001']);
+        $car = $this->car();
+
+        $this->actingAs($customer)->post(route('customer.rentals.store'), [
+            'car_id' => $car->id,
+            'borrower_name' => 'Nama Palsu', 'borrower_phone' => '089999999999', // harus diabaikan
+            'service_type' => 'self_drive',
+            'start_date' => now()->addDay()->format('Y-m-d\TH:i'),
+            'end_date' => now()->addDays(2)->format('Y-m-d\TH:i'),
+            'payment_method' => 'Transfer Bank',
+            'terms_accepted' => '1', 'late_fee_accepted' => '1', 'pickup_type' => 'office',
+        ])->assertSessionHasNoErrors();
+
+        $booking = Booking::firstOrFail();
+        $this->assertEquals('Siti Profil', $booking->borrower_name);
+        $this->assertEquals('081200000001', $booking->borrower_phone);
+    }
+
+    public function test_customer_without_profile_phone_cannot_book(): void
+    {
+        $customer = User::factory()->create(['role' => 'customer', 'phone' => null]);
+        $car = $this->car();
+
+        $this->actingAs($customer)->post(route('customer.rentals.store'), [
+            'car_id' => $car->id,
+            'service_type' => 'self_drive',
+            'start_date' => now()->addDay()->format('Y-m-d\TH:i'),
+            'end_date' => now()->addDays(2)->format('Y-m-d\TH:i'),
+            'payment_method' => 'Tunai',
+            'terms_accepted' => '1', 'late_fee_accepted' => '1', 'pickup_type' => 'office',
+        ])->assertSessionHasErrors(['borrower_phone']);
+
+        $this->assertEquals(0, Booking::count());
+    }
+
+    public function test_cash_payment_does_not_store_proof_and_ktp_sim_are_never_stored(): void
+    {
+        Storage::fake('public');
+        $customer = User::factory()->create(['role' => 'customer']);
+        $car = $this->car();
+
+        $this->actingAs($customer)->post(route('customer.rentals.store'), [
+            'car_id' => $car->id,
+            'service_type' => 'self_drive',
+            'start_date' => now()->addDay()->format('Y-m-d\TH:i'),
+            'end_date' => now()->addDays(2)->format('Y-m-d\TH:i'),
+            'payment_method' => 'Tunai',
+            'terms_accepted' => '1', 'late_fee_accepted' => '1', 'pickup_type' => 'office',
+            'proof_image' => UploadedFile::fake()->image('bukti.jpg'),
+            'ktp_image' => UploadedFile::fake()->image('ktp.jpg'),
+            'sim_image' => UploadedFile::fake()->image('sim.jpg'),
+        ])->assertSessionHasNoErrors();
+
+        $booking = Booking::with('payment')->firstOrFail();
+        $this->assertNull($booking->payment->proof_image);
+        $this->assertNull($booking->ktp_image);
+        $this->assertNull($booking->sim_image);
+        $this->assertEmpty(Storage::disk('public')->allFiles());
     }
 
     public function test_overdue_unpaid_booking_is_auto_cancelled_but_awaiting_verification_is_kept(): void
@@ -171,11 +238,12 @@ class RoleAndFeatureTest extends TestCase
         $this->actingAs($staff)->post(route('admin.rentals.return', $booking), [
             'actual_return_date' => now()->format('Y-m-d H:i:s'),
             'condition_description' => 'Lecet di bumper.',
-            'damage_fee' => 250000,
+            'denda_kerusakan' => 250000,
+            'catatan_kerusakan' => 'Bumper depan penyok.',
         ])->assertRedirect();
 
         $return = $booking->fresh()->carReturn;
-        $this->assertEquals(250000, (float) $return->damage_fee);
+        $this->assertEquals(250000, (float) $return->denda_kerusakan);
         $this->assertEquals((float) $return->late_fee + 250000, (float) $return->total_fine);
         $this->assertEquals('unpaid', $return->fine_status);
 
@@ -240,8 +308,10 @@ class RoleAndFeatureTest extends TestCase
 
         $this->actingAs($admin)->put(route('admin.settings.update'), [
             'payment_deadline_minutes' => 90, 'driver_fee_per_day' => 200000,
-            'deposit_amount' => 300000, 'delivery_fee' => 50000,
-            'late_fee_mode' => 'day', 'late_fee_per_hour' => 30000, 'late_fee_per_day' => 150000,
+            'deposit_amount' => 300000, 'late_fee_per_day' => 150000,
+            'outside_delivery_mode' => 'manual', 'outside_delivery_fee' => 250000,
+            'company_name' => 'RentCar', 'company_address' => 'Jl. Baru 1, Jakarta', 'company_phone' => '0811',
+            'company_email' => 'a@b.co',
             'bank_info' => 'BCA 111',
         ])->assertSessionHasNoErrors();
 

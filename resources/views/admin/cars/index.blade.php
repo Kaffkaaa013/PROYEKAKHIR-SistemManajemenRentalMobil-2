@@ -45,7 +45,7 @@
                                 <span class="font-mono font-bold block">{{ $car->plate_number }}</span>
                                 <span class="text-slate-400">{{ $car->year }}</span>
                             </td>
-                            <td class="px-6 py-4 text-xs font-black text-[#0f2557]">Rp {{ number_format($car->price_per_day, 0, ',', '.') }}</td>
+                            <td class="px-6 py-4 text-xs font-black text-[#0f2557]">Rp {{ number_format($car->price_per_day, 0, ',', '.') }}<span class="block text-[10px] font-semibold text-rose-600">Denda Rp {{ number_format($car->lateFeePerDay(), 0, ',', '.') }}/hari</span></td>
                             <td class="px-6 py-4">
                                 <span class="text-[10px] font-bold uppercase px-2.5 py-1 rounded-full
                                     {{ $car->status === 'available' ? 'bg-emerald-100 text-emerald-800' : ($car->status === 'maintenance' ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-800') }}">
@@ -56,7 +56,7 @@
                                 <a href="{{ route('admin.cars.edit', $car) }}" class="inline-block px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-bold rounded-lg">
                                     Edit
                                 </a>
-                                <form action="{{ route('admin.cars.destroy', $car) }}" method="POST" class="inline" onsubmit="return confirm('Hapus mobil {{ $car->brand }} {{ $car->name }}?')">
+                                <form action="{{ route('admin.cars.destroy', $car) }}" method="POST" class="inline" onsubmit="return confirm('Hapus mobil {{ $car->brand }} {{ $car->name }} dari katalog? Riwayat transaksi tetap tersimpan.')">
                                     @csrf
                                     @method('DELETE')
                                     <button type="submit" class="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold rounded-lg cursor-pointer">

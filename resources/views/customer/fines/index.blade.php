@@ -39,7 +39,7 @@
                 </div>
                 <div>
                     <span class="text-slate-400 block">Kerusakan</span>
-                    <span class="font-bold text-slate-800">Rp {{ number_format($ret->damage_fee, 0, ',', '.') }}</span>
+                    <span class="font-bold text-slate-800">Rp {{ number_format($ret->denda_kerusakan, 0, ',', '.') }}</span>
                 </div>
                 <div>
                     <span class="text-slate-400 block">Total Denda</span>

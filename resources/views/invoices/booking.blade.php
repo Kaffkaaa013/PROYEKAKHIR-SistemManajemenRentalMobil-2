@@ -43,7 +43,7 @@
             </div>
             <div>
                 <p class="text-xs font-bold uppercase text-slate-400">Detail Sewa</p>
-                <p class="mt-1 font-bold text-slate-900">{{ $booking->car->brand }} {{ $booking->car->model }} ({{ $booking->car->license_plate }})</p>
+                <p class="mt-1 font-bold text-slate-900">{{ $booking->car->brand }} {{ $booking->car->name }} ({{ $booking->car->plate_number }})</p>
                 <p class="text-slate-600">{{ $booking->start_date->format('d M Y H:i') }} s/d {{ $booking->end_date->format('d M Y H:i') }}</p>
                 <p class="text-slate-500 text-xs">
                     Pengambilan: {{ $booking->pickup_type === 'delivery' ? 'Antar ke Alamat (' . $booking->delivery_address . ')' : ($booking->pickup_location ?? 'Kantor Pusat') }}
@@ -61,7 +61,7 @@
             </thead>
             <tbody class="divide-y divide-slate-100">
                 <tr>
-                    <td class="py-3">Sewa Mobil {{ $booking->car->brand }} {{ $booking->car->model }}</td>
+                    <td class="py-3">Sewa Mobil {{ $booking->car->brand }} {{ $booking->car->name }}</td>
                     <td class="py-3 text-right">{{ $booking->total_days }} hari</td>
                     <td class="py-3 text-right">Rp {{ number_format($booking->total_price - $booking->driver_fee, 0, ',', '.') }}</td>
                 </tr>
