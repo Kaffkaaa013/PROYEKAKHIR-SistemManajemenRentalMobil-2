@@ -98,8 +98,8 @@
                             <i data-lucide="star" class="h-5 w-5 fill-amber-300 text-amber-300"></i>
                         </div>
                         <div>
-                            <p class="font-display text-sm font-bold text-white leading-none">4.9 / 5.0</p>
-                            <p class="mt-1 text-[11px] text-slate-400">dari 500+ penyewa</p>
+                            <p class="font-display text-sm font-bold text-white leading-none">{{ $averageRating ? number_format($averageRating, 1) : '—' }} / 5.0</p>
+                            <p class="mt-1 text-[11px] text-slate-400">dari {{ $allReviews->count() }} ulasan pelanggan</p>
                         </div>
                     </div>
                 </div>
@@ -111,7 +111,7 @@
             @foreach ([
                 ['value' => '50+', 'label' => 'Unit armada'],
                 ['value' => '500+', 'label' => 'Penyewa puas'],
-                ['value' => '4.9', 'label' => 'Rating layanan'],
+                ['value' => $averageRating ? number_format($averageRating, 1) : '—', 'label' => 'Rating layanan'],
                 ['value' => '24 jam', 'label' => 'Verifikasi bayar'],
             ] as $i => $stat)
                 <div class="{{ $i > 0 ? 'lg:border-l lg:border-white/[0.07] lg:pl-8' : '' }} {{ $i % 2 === 1 ? 'border-l border-white/[0.07] pl-6 lg:pl-8' : '' }} py-1">
@@ -296,8 +296,17 @@
                     Kata para penyewa.
                 </h2>
             </div>
-            <div class="hidden sm:flex items-center gap-1.5 text-sm font-bold text-amber-300">
-                <i data-lucide="star" class="h-4 w-4 fill-amber-300"></i> 4.9 rata-rata
+            <div class="hidden sm:flex items-center gap-3">
+                <div class="flex items-center gap-1.5 text-sm font-bold text-amber-300">
+                    <i data-lucide="star" class="h-4 w-4 fill-amber-300"></i>
+                    {{ $averageRating ? number_format($averageRating, 1) : '—' }} rata-rata
+                </div>
+                @if ($allReviews->isNotEmpty())
+                    <button type="button" onclick="openReviewsModal()"
+                            class="px-4 py-2 rounded-lg border border-white/10 text-xs font-bold text-slate-300 hover:border-brand-400/50 hover:text-white transition-colors cursor-pointer">
+                        Lihat semua ulasan
+                    </button>
+                @endif
             </div>
         </div>
 
@@ -324,8 +333,85 @@
                 </figure>
             @endforeach
         </div>
+
+        @if ($allReviews->isNotEmpty())
+            <div class="mt-8 sm:hidden">
+                <button type="button" onclick="openReviewsModal()"
+                        class="px-4 py-2 rounded-lg border border-white/10 text-xs font-bold text-slate-300 hover:border-brand-400/50 hover:text-white transition-colors cursor-pointer">
+                    Lihat semua ulasan
+                </button>
+            </div>
+        @endif
     </div>
 </section>
+@endif
+
+{{-- =========================================================================
+     MODAL SEMUA ULASAN - Popup dengan filter bintang
+     ========================================================================= --}}
+@if ($allReviews->isNotEmpty())
+<div id="reviewsModal" class="fixed inset-0 z-[90] hidden items-center justify-center p-4">
+    {{-- Backdrop --}}
+    <div class="absolute inset-0 bg-black/70 backdrop-blur-sm" onclick="closeReviewsModal()"></div>
+
+    {{-- Panel --}}
+    <div class="relative w-full max-w-2xl max-h-[85vh] flex flex-col rounded-2xl border border-white/10 bg-ink-900 shadow-2xl shadow-black/60 overflow-hidden">
+        {{-- Header --}}
+        <div class="flex items-center justify-between border-b border-white/[0.07] px-6 py-5">
+            <div>
+                <h3 class="font-display text-lg font-semibold text-white">Semua Ulasan Pelanggan</h3>
+                <p class="mt-0.5 text-xs text-slate-500">{{ $allReviews->count() }} ulasan ·
+                    <span class="text-amber-300 font-semibold">{{ $averageRating ? number_format($averageRating, 1) : '—' }}/5</span> rata-rata
+                </p>
+            </div>
+            <button type="button" onclick="closeReviewsModal()" class="flex h-9 w-9 items-center justify-center rounded-lg text-slate-400 hover:text-white hover:bg-white/5 transition-colors cursor-pointer" aria-label="Tutup">
+                <i data-lucide="x" class="h-5 w-5"></i>
+            </button>
+        </div>
+
+        {{-- Filter bintang --}}
+        <div class="flex flex-wrap items-center gap-1.5 border-b border-white/[0.07] px-6 py-3">
+            <button type="button" data-star="all" onclick="filterReviews('all', this)"
+                    class="review-star-btn px-3 py-1.5 rounded-lg text-xs font-bold transition-colors bg-white text-ink-950 cursor-pointer">Semua</button>
+            @for ($i = 5; $i >= 1; $i--)
+                <button type="button" data-star="{{ $i }}" onclick="filterReviews({{ $i }}, this)"
+                        class="review-star-btn flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold transition-colors text-slate-400 hover:text-white hover:bg-white/5 cursor-pointer">
+                    <i data-lucide="star" class="h-3.5 w-3.5 fill-amber-300 text-amber-300"></i> {{ $i }}
+                </button>
+            @endfor
+        </div>
+
+        {{-- Daftar ulasan --}}
+        <div id="reviewsModalList" class="flex-1 overflow-y-auto px-6 py-4 divide-y divide-white/[0.05]">
+            @foreach ($allReviews as $review)
+                <div class="review-item py-4" data-rating="{{ (int) $review->rating }}">
+                    <div class="flex items-start gap-3">
+                        <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-brand-500 to-brand-700 text-xs font-bold text-white">
+                            {{ strtoupper(mb_substr($review->user->name ?? 'P', 0, 1)) }}
+                        </div>
+                        <div class="flex-1 min-w-0">
+                            <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                <span class="text-sm font-semibold text-white">{{ $review->user->name ?? 'Pelanggan' }}</span>
+                                <span class="text-xs text-slate-600">·</span>
+                                <span class="text-xs text-slate-500">{{ $review->created_at->format('d M Y') }}</span>
+                            </div>
+                            <div class="mt-1 flex items-center gap-1">
+                                @for ($s = 1; $s <= 5; $s++)
+                                    <i data-lucide="star" class="h-3 w-3 {{ $s <= $review->rating ? 'fill-amber-300 text-amber-300' : 'text-slate-700' }}"></i>
+                                @endfor
+                                <span class="ml-1 text-[11px] text-slate-500">{{ $review->car ? $review->car->brand . ' ' . $review->car->name : '' }}</span>
+                            </div>
+                            @if ($review->comment)
+                                <p class="mt-1.5 text-sm text-slate-400 leading-relaxed">"{{ $review->comment }}"</p>
+                            @endif
+                        </div>
+                    </div>
+                </div>
+            @endforeach
+            <p id="reviewsModalEmpty" class="hidden py-10 text-center text-sm text-slate-500">Tidak ada ulasan dengan rating tersebut.</p>
+        </div>
+    </div>
+</div>
 @endif
 
 {{-- =========================================================================
@@ -371,7 +457,7 @@
                     </div>
                     <div class="h-8 w-px bg-white/[0.08]"></div>
                     <div>
-                        <p class="font-display text-2xl font-semibold text-amber-300">4.9★</p>
+                        <p class="font-display text-2xl font-semibold text-amber-300">{{ $averageRating ? number_format($averageRating, 1) : '—' }}★</p>
                         <p class="mt-0.5 text-[11px] font-medium uppercase tracking-wider text-slate-500">Rating</p>
                     </div>
                 </div>
@@ -500,6 +586,44 @@
 
         setCategoryFilter('all', document.querySelector('.category-tab[data-category="all"]'));
     }
+
+    // Modal Semua Ulasan
+    function openReviewsModal() {
+        const modal = document.getElementById('reviewsModal');
+        if (!modal) return;
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        document.body.style.overflow = 'hidden';
+        if (window.lucide) lucide.createIcons();
+    }
+
+    function closeReviewsModal() {
+        const modal = document.getElementById('reviewsModal');
+        if (!modal) return;
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        document.body.style.overflow = '';
+    }
+
+    function filterReviews(star, btn) {
+        document.querySelectorAll('.review-item').forEach(item => {
+            const match = star === 'all' || item.dataset.rating === String(star);
+            item.classList.toggle('hidden', !match);
+        });
+        document.querySelectorAll('.review-star-btn').forEach(b => {
+            const active = b === btn;
+            b.classList.toggle('bg-white', active);
+            b.classList.toggle('text-ink-950', active);
+            b.classList.toggle('text-slate-400', !active);
+            b.classList.toggle('hover:bg-white/5', !active);
+        });
+        const visible = document.querySelectorAll('.review-item:not(.hidden)').length;
+        document.getElementById('reviewsModalEmpty').classList.toggle('hidden', visible > 0);
+    }
+
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') closeReviewsModal();
+    });
 
 </script>
 @endpush

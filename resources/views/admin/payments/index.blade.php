@@ -9,15 +9,25 @@
         <p class="mt-1 text-sm text-slate-400">Periksa bukti transfer dan konfirmasi pembayaran</p>
     </div>
 
-    <div class="mb-4 flex flex-wrap gap-1 rounded-lg border border-white/[0.08] bg-ink-850 p-1 w-fit">
-        <a href="{{ route('admin.payments.index') }}" class="px-3 py-1.5 rounded-md text-xs font-medium transition-colors {{ !$status ? 'bg-white/10 text-white' : 'text-slate-400 hover:text-slate-200' }}">Semua</a>
-        @foreach (['pending' => 'Menunggu', 'verified' => 'Terverifikasi', 'rejected' => 'Ditolak'] as $st => $label)
-            <a href="{{ route('admin.payments.index', ['status' => $st]) }}"
-               class="px-3 py-1.5 rounded-md text-xs font-medium transition-colors {{ $status === $st ? 'bg-white/10 text-white' : 'text-slate-400 hover:text-slate-200' }}">
-                {{ $label }}
-            </a>
-        @endforeach
-    </div>
+    <form method="GET" action="{{ route('admin.payments.index') }}" class="mb-4 flex flex-wrap items-center gap-2">
+        <div class="flex gap-1 rounded-lg border border-white/[0.08] bg-ink-850 p-1">
+            <a href="{{ route('admin.payments.index', array_filter(['search' => $search, 'date' => $date])) }}" class="px-3 py-1.5 rounded-md text-xs font-medium transition-colors {{ !$status ? 'bg-white/10 text-white' : 'text-slate-400 hover:text-slate-200' }}">Semua</a>
+            @foreach (['pending' => 'Menunggu', 'verified' => 'Terverifikasi', 'rejected' => 'Ditolak'] as $st => $label)
+                <a href="{{ route('admin.payments.index', array_filter(['status' => $st, 'search' => $search, 'date' => $date])) }}"
+                   class="px-3 py-1.5 rounded-md text-xs font-medium transition-colors {{ $status === $st ? 'bg-white/10 text-white' : 'text-slate-400 hover:text-slate-200' }}">
+                    {{ $label }}
+                </a>
+            @endforeach
+        </div>
+        <input type="text" name="search" value="{{ $search }}" placeholder="Cari nama atau mobil..."
+               class="px-3 py-2 rounded-lg bg-ink-800 border border-white/10 text-xs text-slate-200 placeholder-slate-600 w-52 focus:border-brand-400 focus:outline-none">
+        <input type="date" name="date" value="{{ $date }}" title="Tanggal pembayaran"
+               class="px-3 py-2 rounded-lg bg-ink-800 border border-white/10 text-xs text-slate-200 focus:border-brand-400 focus:outline-none">
+        <button type="submit" class="px-3.5 py-2 bg-white text-ink-950 text-xs font-bold rounded-lg hover:bg-brand-300 transition-colors cursor-pointer">Filter</button>
+        @if ($search || $date)
+            <a href="{{ route('admin.payments.index', $status ? ['status' => $status] : []) }}" class="text-xs font-medium text-slate-500 hover:text-slate-300 transition-colors">Reset</a>
+        @endif
+    </form>
 
     <div class="overflow-hidden rounded-xl border border-white/[0.06] bg-ink-850">
         <div class="overflow-x-auto">

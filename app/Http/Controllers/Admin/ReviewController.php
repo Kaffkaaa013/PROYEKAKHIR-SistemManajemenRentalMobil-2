@@ -32,9 +32,32 @@ class ReviewController extends Controller
             'visible' => Review::where('is_visible', true)->count(),
             'hidden' => Review::where('is_visible', false)->count(),
             'avg' => Review::where('is_visible', true)->avg('rating'),
+            'featured' => Review::where('is_featured', true)->where('is_visible', true)->count(),
         ];
 
         return view('admin.reviews.index', compact('reviews', 'stats', 'visibility', 'rating'));
+    }
+
+    /**
+     * Toggle status unggulan ulasan (maksimal 6 ulasan tampil di beranda).
+     */
+    public function toggleFeatured(Review $review): RedirectResponse
+    {
+        if (! $review->is_featured) {
+            $featuredCount = Review::where('is_featured', true)->where('is_visible', true)->count();
+
+            if ($featuredCount >= 6) {
+                return back()->with('error', 'Maksimal 6 ulasan unggulan. Hapus salah satu dulu.');
+            }
+        }
+
+        $review->update(['is_featured' => ! $review->is_featured]);
+
+        $statusLabel = $review->is_featured ? 'ditandai sebagai unggulan' : 'dihapus dari unggulan';
+
+        AdminActivityLog::log('review.featured', $review, "Ulasan #{$review->id} {$statusLabel}.");
+
+        return back()->with('success', "Ulasan berhasil {$statusLabel}.");
     }
 
     /**

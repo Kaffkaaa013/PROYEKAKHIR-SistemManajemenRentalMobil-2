@@ -9,11 +9,19 @@
         <p class="mt-1 text-sm text-slate-400">Verifikasi pembayaran denda keterlambatan &amp; kerusakan</p>
     </div>
 
-    <div class="mb-4 flex flex-wrap gap-1 rounded-lg border border-white/[0.08] bg-ink-850 p-1 w-fit">
-        @foreach (['waiting' => 'Menunggu verifikasi', 'unpaid' => 'Belum dibayar', 'paid' => 'Lunas', 'all' => 'Semua'] as $value => $label)
-            <a href="{{ route('admin.fines.index', ['status' => $value]) }}" class="px-3 py-1.5 rounded-md text-xs font-medium transition-colors {{ $status === $value ? 'bg-white/10 text-white' : 'text-slate-400 hover:text-slate-200' }}">{{ $label }}</a>
-        @endforeach
-    </div>
+    <form method="GET" action="{{ route('admin.fines.index') }}" class="mb-4 flex flex-wrap items-center gap-2">
+        <div class="flex gap-1 rounded-lg border border-white/[0.08] bg-ink-850 p-1">
+            @foreach (['waiting' => 'Menunggu verifikasi', 'unpaid' => 'Belum dibayar', 'paid' => 'Lunas', 'all' => 'Semua'] as $value => $label)
+                <a href="{{ route('admin.fines.index', array_filter(['status' => $value, 'search' => $search])) }}" class="px-3 py-1.5 rounded-md text-xs font-medium transition-colors {{ $status === $value ? 'bg-white/10 text-white' : 'text-slate-400 hover:text-slate-200' }}">{{ $label }}</a>
+            @endforeach
+        </div>
+        <input type="text" name="search" value="{{ $search }}" placeholder="Cari nama, peminjam, atau mobil..."
+               class="px-3 py-2 rounded-lg bg-ink-800 border border-white/10 text-xs text-slate-200 placeholder-slate-600 w-56 focus:border-brand-400 focus:outline-none">
+        <button type="submit" class="px-3.5 py-2 bg-white text-ink-950 text-xs font-bold rounded-lg hover:bg-brand-300 transition-colors cursor-pointer">Cari</button>
+        @if ($search)
+            <a href="{{ route('admin.fines.index', ['status' => $status]) }}" class="text-xs font-medium text-slate-500 hover:text-slate-300 transition-colors">Reset</a>
+        @endif
+    </form>
 
     <div class="overflow-hidden rounded-xl border border-white/[0.06] bg-ink-850">
         <div class="overflow-x-auto">

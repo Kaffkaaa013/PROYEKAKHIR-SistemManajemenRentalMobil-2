@@ -29,6 +29,7 @@ class Review extends Model
         'rating',
         'comment',
         'is_visible',
+        'is_featured',
     ];
 
     /**
@@ -41,6 +42,7 @@ class Review extends Model
         return [
             'rating' => 'integer',
             'is_visible' => 'boolean',
+            'is_featured' => 'boolean',
         ];
     }
 

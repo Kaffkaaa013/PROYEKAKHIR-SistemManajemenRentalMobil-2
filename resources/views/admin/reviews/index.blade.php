@@ -7,12 +7,16 @@
     <div class="mb-6 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
         <div>
             <h1 class="mt-1.5 font-display text-2xl font-semibold text-white tracking-tight">Moderasi Ulasan</h1>
-            <p class="mt-1 text-sm text-slate-400">Ulasan tampil di beranda &amp; halaman mobil selama status <span class="text-slate-200">Tampil</span>. Komentar customer tidak dapat diubah.</p>
+            <p class="mt-1 text-sm text-slate-400">Ulasan tampil di beranda &amp; halaman mobil selama status <span class="text-slate-200">Tampil</span>. Maksimal <span class="text-slate-200">6 ulasan unggulan</span> dipilih untuk beranda. Komentar customer tidak dapat diubah.</p>
+        </div>
+        <div class="rounded-lg border border-white/[0.08] bg-ink-850 px-4 py-2.5 text-right">
+            <p class="font-display text-lg font-semibold text-amber-300 leading-none">{{ $stats['featured'] }}<span class="text-sm text-slate-500 font-normal">/6</span></p>
+            <p class="mt-1 text-[10px] font-medium uppercase tracking-wider text-slate-500">Ulasan Unggulan</p>
         </div>
     </div>
 
     {{-- Ringkasan --}}
-    <div class="mb-6 grid grid-cols-2 lg:grid-cols-4 gap-px rounded-xl border border-white/[0.07] bg-white/[0.05] overflow-hidden">
+    <div class="mb-6 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-px rounded-xl border border-white/[0.07] bg-white/[0.05] overflow-hidden">
         <div class="bg-ink-850 px-5 py-4">
             <p class="font-display text-2xl font-semibold text-white">{{ $stats['total'] }}</p>
             <p class="mt-0.5 text-[11px] font-medium uppercase tracking-wider text-slate-500">Total Ulasan</p>
@@ -26,8 +30,12 @@
             <p class="mt-0.5 text-[11px] font-medium uppercase tracking-wider text-slate-500">Disembunyikan</p>
         </div>
         <div class="bg-ink-850 px-5 py-4">
-            <p class="font-display text-2xl font-semibold text-white">{{ $stats['avg'] ? number_format($stats['avg'], 1) : '—' }}</p>
+            <p class="font-display text-2xl font-semibold text-amber-300">{{ $stats['avg'] ? number_format($stats['avg'], 1) : '—' }}</p>
             <p class="mt-0.5 text-[11px] font-medium uppercase tracking-wider text-slate-500">Rating Rata-rata</p>
+        </div>
+        <div class="bg-ink-850 px-5 py-4">
+            <p class="font-display text-2xl font-semibold text-white">{{ $stats['featured'] }}/6</p>
+            <p class="mt-0.5 text-[11px] font-medium uppercase tracking-wider text-slate-500">Unggulan Beranda</p>
         </div>
     </div>
 
@@ -71,6 +79,9 @@
                                 @unless ($review->is_visible)
                                     <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-400/10 text-amber-300 border border-amber-400/20">Disembunyikan</span>
                                 @endunless
+                                @if ($review->is_featured)
+                                    <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-brand-400/10 text-brand-300 border border-brand-400/20">Unggulan</span>
+                                @endif
                             </div>
 
                             <div class="mt-1.5 flex items-center gap-2">
@@ -91,6 +102,16 @@
 
                         {{-- Aksi --}}
                         <div class="shrink-0 flex sm:flex-col items-center sm:items-end gap-2">
+                            @if ($review->is_visible)
+                                <form action="{{ route('admin.reviews.toggle-featured', $review) }}" method="POST">
+                                    @csrf
+                                    @method('PATCH')
+                                    <button type="submit" class="px-3.5 py-1.5 text-xs font-bold rounded-lg border transition-colors cursor-pointer {{ $review->is_featured ? 'border-brand-400/40 text-brand-300 hover:bg-brand-400/10' : 'border-white/15 text-slate-300 hover:bg-white/5' }}">
+                                        <i data-lucide="star" class="inline h-3.5 w-3.5 -mt-0.5 {{ $review->is_featured ? 'fill-amber-300 text-amber-300' : '' }}"></i>
+                                        {{ $review->is_featured ? 'Hapus Unggulan' : 'Jadikan Unggulan' }}
+                                    </button>
+                                </form>
+                            @endif
                             <form action="{{ route('admin.reviews.toggle-visibility', $review) }}" method="POST">
                                 @csrf
                                 @method('PATCH')

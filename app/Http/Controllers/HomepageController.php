@@ -26,13 +26,32 @@ class HomepageController extends Controller
             ->orderBy('id', 'asc')
             ->get();
 
-        // Ulasan pelanggan terbaru yang tampil untuk section testimoni
+        // Ulasan unggulan yang dipilih admin untuk section testimoni di beranda
         $testimonials = Review::with(['user', 'car'])
             ->where('is_visible', true)
-            ->latest()
+            ->where('is_featured', true)
+            ->latestFirst()
             ->take(6)
             ->get();
 
-        return view('homepage', compact('cars', 'categories', 'testimonials'));
+        // Jika belum ada ulasan unggulan, tampilkan ulasan terbaru yang tampil
+        if ($testimonials->isEmpty()) {
+            $testimonials = Review::with(['user', 'car'])
+                ->where('is_visible', true)
+                ->latestFirst()
+                ->take(6)
+                ->get();
+        }
+
+        // Seluruh ulasan yang tampil untuk popup "Lihat semua ulasan"
+        $allReviews = Review::with(['user', 'car'])
+            ->where('is_visible', true)
+            ->latestFirst()
+            ->get();
+
+        // Rating rata-rata dihitung dari ulasan yang tampil
+        $averageRating = Review::where('is_visible', true)->avg('rating');
+
+        return view('homepage', compact('cars', 'categories', 'testimonials', 'allReviews', 'averageRating'));
     }
 }
