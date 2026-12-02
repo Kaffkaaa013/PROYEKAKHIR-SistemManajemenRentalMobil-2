@@ -25,6 +25,9 @@ class User extends Authenticatable
         'phone',
         'address',
         'role',
+        'is_blacklisted',
+        'blacklist_reason',
+        'blacklisted_at',
     ];
 
     /**
@@ -47,6 +50,8 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'is_blacklisted' => 'boolean',
+            'blacklisted_at' => 'datetime',
         ];
     }
 
@@ -62,6 +67,11 @@ class User extends Authenticatable
     public function isAdmin(): bool
     {
         return $this->role === self::ROLE_ADMIN;
+    }
+
+    public function isBlacklisted(): bool
+    {
+        return (bool) $this->is_blacklisted;
     }
 
     public function isStaff(): bool

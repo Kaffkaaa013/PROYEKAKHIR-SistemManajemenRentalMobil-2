@@ -50,6 +50,11 @@ class CarController extends Controller
             'denda_per_hari' => ['required', 'numeric', 'min:0', 'max:100000000'],
             'status' => ['required', 'in:available,unavailable,maintenance'],
             'description' => ['nullable', 'string', 'max:1000'],
+            'stnk_number' => ['nullable', 'string', 'max:50'],
+            'stnk_expiry' => ['nullable', 'date'],
+            'tax_due_date' => ['nullable', 'date'],
+            'insurance_expiry' => ['nullable', 'date'],
+            'next_service_date' => ['nullable', 'date'],
             'image' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'gallery.*' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ]);
@@ -67,6 +72,8 @@ class CarController extends Controller
                 ]);
             }
         }
+
+        \App\Models\AdminActivityLog::log('car.created', $car, "Mobil {$car->brand} {$car->name} ({$car->plate_number}) ditambahkan.");
 
         return redirect()->route('admin.cars.index')->with('success', 'Data mobil berhasil ditambahkan.');
     }
@@ -99,6 +106,11 @@ class CarController extends Controller
             'denda_per_hari' => ['required', 'numeric', 'min:0', 'max:100000000'],
             'status' => ['required', 'in:available,unavailable,maintenance'],
             'description' => ['nullable', 'string', 'max:1000'],
+            'stnk_number' => ['nullable', 'string', 'max:50'],
+            'stnk_expiry' => ['nullable', 'date'],
+            'tax_due_date' => ['nullable', 'date'],
+            'insurance_expiry' => ['nullable', 'date'],
+            'next_service_date' => ['nullable', 'date'],
             'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'gallery.*' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ]);
@@ -122,6 +134,8 @@ class CarController extends Controller
             }
         }
 
+        \App\Models\AdminActivityLog::log('car.updated', $car, "Mobil {$car->brand} {$car->name} ({$car->plate_number}) diperbarui.");
+
         return redirect()->route('admin.cars.index')->with('success', 'Data mobil berhasil diperbarui.');
     }
 
@@ -136,6 +150,8 @@ class CarController extends Controller
 
         // Soft delete: riwayat transaksi lama tetap utuh; foto tidak dihapus agar invoice lama tetap menampilkan mobil.
         $car->delete();
+
+        \App\Models\AdminActivityLog::log('car.deleted', $car, "Mobil {$car->brand} {$car->name} ({$car->plate_number}) dihapus.");
 
         return redirect()->route('admin.cars.index')->with('success', 'Mobil dihapus dari katalog. Riwayat transaksinya tetap tersimpan.');
     }

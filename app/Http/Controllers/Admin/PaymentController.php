@@ -83,6 +83,8 @@ class PaymentController extends Controller
             ));
         }
 
+        \App\Models\AdminActivityLog::log('payment.verified', $payment, "Pembayaran #{$payment->id} untuk booking #{$payment->booking_id} diverifikasi.");
+
         return back()->with('success', 'Pembayaran diverifikasi dan status booking menjadi Confirmed.');
     }
 
@@ -114,6 +116,8 @@ class PaymentController extends Controller
                 'warning'
             ));
         }
+
+        \App\Models\AdminActivityLog::log('payment.rejected', $payment, "Pembayaran #{$payment->id} untuk booking #{$payment->booking_id} ditolak.");
 
         return back()->with('success', 'Pembayaran ditandai sebagai Ditolak (Rejected). Customer dapat mengunggah ulang bukti.');
     }

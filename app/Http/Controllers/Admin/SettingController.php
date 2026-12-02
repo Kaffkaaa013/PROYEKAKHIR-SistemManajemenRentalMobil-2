@@ -75,6 +75,8 @@ class SettingController extends Controller
             Setting::set('qris_image', PublicStorageService::store($request->file('qris_image'), 'settings'));
         }
 
+        \App\Models\AdminActivityLog::log('settings.updated', null, 'Pengaturan sistem diperbarui.');
+
         return back()->with('success', 'Pengaturan sistem berhasil disimpan.');
     }
 }

@@ -99,4 +99,30 @@ class UserController extends Controller
 
         return back()->with('success', 'Akun berhasil dihapus.');
     }
+
+    public function toggleBlacklist(Request $request, User $user): RedirectResponse
+    {
+        if ($user->id === $request->user()->id) {
+            return back()->with('error', 'Anda tidak dapat mem-blacklist akun Anda sendiri.');
+        }
+
+        $validated = $request->validate([
+            'blacklist_reason' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $newState = ! $user->is_blacklisted;
+        $user->update([
+            'is_blacklisted' => $newState,
+            'blacklist_reason' => $newState ? ($validated['blacklist_reason'] ?? 'Pelanggaran ketentuan rental') : null,
+            'blacklisted_at' => $newState ? now() : null,
+        ]);
+
+        $action = $newState ? 'user.blacklisted' : 'user.unblacklisted';
+        $desc = $newState
+            ? "User {$user->name} ({$user->email}) dimasukkan ke blacklist. Alasan: {$user->blacklist_reason}"
+            : "User {$user->name} ({$user->email}) dihapus dari blacklist.";
+        \App\Models\AdminActivityLog::log($action, $user, $desc);
+
+        return back()->with('success', $newState ? 'Akun berhasil dimasukkan ke daftar blacklist.' : 'Akun berhasil dipulihkan dari blacklist.');
+    }
 }

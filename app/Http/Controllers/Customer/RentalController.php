@@ -87,6 +87,10 @@ class RentalController extends Controller
      */
     public function store(Request $request): RedirectResponse
     {
+        if ($request->user()?->isBlacklisted()) {
+            return back()->with('error', 'Akun Anda dibatasi karena pelanggaran ketentuan. Hubungi admin.');
+        }
+
         // Kosongkan input pengantaran jika metode pengambilan yang dipilih adalah Di Kantor
         if ($request->input('pickup_type') === 'office') {
             $request->merge([

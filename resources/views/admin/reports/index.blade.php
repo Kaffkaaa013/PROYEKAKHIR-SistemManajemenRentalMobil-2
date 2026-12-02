@@ -32,6 +32,17 @@
 
     @include('admin.reports._summary', ['summary' => $summary])
 
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
+        <div class="bg-white rounded-2xl border border-slate-100 p-4 shadow-sm">
+            <span class="text-xs font-bold text-slate-400 uppercase block">Deposit Dipegang (Liabilitas)</span>
+            <span class="text-xl font-black text-amber-600 mt-1 block">Rp {{ number_format($summary['deposit_held'] ?? 0, 0, ',', '.') }}</span>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-100 p-4 shadow-sm">
+            <span class="text-xs font-bold text-slate-400 uppercase block">Piutang Denda (Unpaid / Waiting)</span>
+            <span class="text-xl font-black text-rose-600 mt-1 block">Rp {{ number_format($summary['fine_receivable'] ?? 0, 0, ',', '.') }}</span>
+        </div>
+    </div>
+
     <div class="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-x-auto">
         @include('admin.reports._table', ['bookings' => $bookings])
     </div>

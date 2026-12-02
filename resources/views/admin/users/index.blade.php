@@ -37,7 +37,12 @@
             <tbody class="divide-y divide-slate-100">
                 @forelse ($users as $u)
                     <tr>
-                        <td class="px-4 py-3 font-bold text-slate-800">{{ $u->name }}</td>
+                        <td class="px-4 py-3 font-bold text-slate-800">
+                            {{ $u->name }}
+                            @if ($u->isBlacklisted())
+                                <span class="ml-1.5 px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-bold uppercase" title="{{ $u->blacklist_reason }}">Blacklist</span>
+                            @endif
+                        </td>
                         <td class="px-4 py-3 text-slate-600">{{ $u->email }}</td>
                         <td class="px-4 py-3 text-slate-600">{{ $u->phone ?? '-' }}</td>
                         <td class="px-4 py-3">
@@ -46,6 +51,12 @@
                         <td class="px-4 py-3 text-right whitespace-nowrap">
                             <a href="{{ route('admin.users.edit', $u) }}" class="text-blue-600 font-bold hover:underline mr-3">Edit</a>
                             @if ($u->id !== auth()->id())
+                                <form action="{{ route('admin.users.toggle-blacklist', $u) }}" method="POST" class="inline mr-3" onsubmit="return confirm('{{ $u->isBlacklisted() ? 'Pulihkan akun ' . addslashes($u->name) . ' dari blacklist?' : 'Blacklist akun ' . addslashes($u->name) . '?' }}')">
+                                    @csrf @method('PATCH')
+                                    <button class="{{ $u->isBlacklisted() ? 'text-emerald-600' : 'text-amber-600' }} font-bold hover:underline cursor-pointer">
+                                        {{ $u->isBlacklisted() ? 'Pulihkan' : 'Blacklist' }}
+                                    </button>
+                                </form>
                                 <form action="{{ route('admin.users.destroy', $u) }}" method="POST" class="inline" onsubmit="return confirm('Hapus akun {{ addslashes($u->name) }}?')">
                                     @csrf @method('DELETE')
                                     <button class="text-rose-600 font-bold hover:underline cursor-pointer">Hapus</button>

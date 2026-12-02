@@ -114,6 +114,9 @@ class ReportController extends Controller
         $rental = (float) $rows->filter(fn ($b) => $b->payment?->payment_status === 'verified')->sum(fn ($b) => (float) $b->payment->amount);
         $fines = (float) $rows->filter(fn ($b) => $b->carReturn?->fine_status === 'paid')->sum(fn ($b) => (float) $b->carReturn->total_fine);
         $driver = (float) $rows->filter(fn ($b) => $b->payment?->payment_status === 'verified')->sum(fn ($b) => (float) $b->driver_fee);
+        $depositHeld = (float) $rows->filter(fn ($b) => $b->deposit_status === 'held')->sum(fn ($b) => (float) $b->deposit_amount);
+        $fineReceivable = (float) $rows->filter(fn ($b) => in_array($b->carReturn?->fine_status, ['unpaid', 'waiting'], true))
+            ->sum(fn ($b) => (float) ($b->carReturn->fine_amount_due > 0 ? $b->carReturn->fine_amount_due : $b->carReturn->total_fine));
 
         return [
             'transactions' => $rows->count(),
@@ -123,6 +126,8 @@ class ReportController extends Controller
             'driver_revenue' => $driver,
             'fine_revenue' => $fines,
             'total_revenue' => $rental + $fines,
+            'deposit_held' => $depositHeld,
+            'fine_receivable' => $fineReceivable,
         ];
     }
 }

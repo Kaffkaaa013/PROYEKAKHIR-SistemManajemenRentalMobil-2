@@ -37,6 +37,11 @@ class Car extends Model
         'denda_per_hari',
         'image',
         'description',
+        'stnk_number',
+        'stnk_expiry',
+        'tax_due_date',
+        'insurance_expiry',
+        'next_service_date',
         'status',
     ];
 
@@ -52,7 +57,40 @@ class Car extends Model
             'seats' => 'integer',
             'price_per_day' => 'decimal:2',
             'denda_per_hari' => 'decimal:2',
+            'stnk_expiry' => 'date',
+            'tax_due_date' => 'date',
+            'insurance_expiry' => 'date',
+            'next_service_date' => 'date',
         ];
+    }
+
+    public function hasExpiredDocuments(): bool
+    {
+        return count($this->expiredDocumentsList()) > 0;
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function expiredDocumentsList(): array
+    {
+        $expired = [];
+        $today = now()->startOfDay();
+
+        if ($this->stnk_expiry && $this->stnk_expiry->lt($today)) {
+            $expired[] = 'STNK expired';
+        }
+        if ($this->tax_due_date && $this->tax_due_date->lt($today)) {
+            $expired[] = 'Pajak expired';
+        }
+        if ($this->insurance_expiry && $this->insurance_expiry->lt($today)) {
+            $expired[] = 'Asuransi expired';
+        }
+        if ($this->next_service_date && $this->next_service_date->lt($today)) {
+            $expired[] = 'Servis terlambat';
+        }
+
+        return $expired;
     }
 
     /**

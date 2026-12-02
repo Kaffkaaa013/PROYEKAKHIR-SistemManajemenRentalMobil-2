@@ -450,6 +450,8 @@ class RentalController extends Controller
             'info'
         ));
 
+        \App\Models\AdminActivityLog::log('booking.delivery_fee_set', $booking, "Ongkos antar booking #{$booking->id} ditetapkan Rp " . number_format($newFee, 0, ',', '.') . '.');
+
         return back()->with('success', 'Ongkos antar ditetapkan. Customer kini dapat melakukan pembayaran.');
     }
 
@@ -510,7 +512,84 @@ class RentalController extends Controller
             ));
         }
 
+        \App\Models\AdminActivityLog::log('booking.cancelled', $booking, "Booking #{$booking->id} dibatalkan oleh admin/petugas.");
+
         return back()->with('success', 'Booking berhasil dibatalkan (status: cancelled).');
+    }
+
+    /**
+     * Reschedule jadwal booking oleh admin/staff.
+     */
+    public function reschedule(Request $request, Booking $booking): RedirectResponse
+    {
+        if (! in_array($booking->booking_status, ['confirmed', 'ongoing'], true)) {
+            return back()->with('error', 'Reschedule hanya dapat dilakukan untuk booking berstatus Confirmed atau Ongoing.');
+        }
+
+        $startRule = $booking->booking_status === 'confirmed'
+            ? ['required', 'date', 'after_or_equal:' . now()->subMinutes(5)->toDateTimeString()]
+            : ['required', 'date'];
+
+        $validated = $request->validate([
+            'start_date' => $startRule,
+            'end_date' => ['required', 'date', 'after:start_date', 'after:now'],
+        ], [
+            'start_date.required' => 'Tanggal mulai baru wajib diisi.',
+            'start_date.after_or_equal' => 'Tanggal mulai tidak boleh di masa lalu.',
+            'end_date.required' => 'Tanggal selesai baru wajib diisi.',
+            'end_date.after' => 'Tanggal selesai harus lebih besar dari tanggal mulai dan waktu saat ini.',
+        ]);
+
+        $newStart = Carbon::parse($validated['start_date']);
+        $newEnd = Carbon::parse($validated['end_date']);
+
+        if (Booking::hasDateConflict($booking->car_id, $newStart, $newEnd, $booking->id)) {
+            return back()->with('error', 'Jadwal baru bentrok dengan booking lain untuk mobil ini.');
+        }
+
+        $pricing = Booking::calculatePricing(
+            $booking->car,
+            $newStart,
+            $newEnd,
+            (bool) $booking->with_driver,
+            (float) $booking->delivery_fee
+        );
+
+        $totalChanged = abs((float) $booking->total_price - $pricing['total_price']) > 0.01;
+        if ($booking->payment && $booking->payment->payment_status === 'verified' && $totalChanged) {
+            return back()->with('error', 'Pembayaran sudah diverifikasi, tidak dapat reschedule jika total biaya berubah.');
+        }
+
+        DB::transaction(function () use ($booking, $newStart, $newEnd, $pricing): void {
+            $noteAppend = '[RESCHEDULE ' . now()->format('d/m/Y H:i') . '] Jadwal diubah ke ' . $newStart->format('d M Y H:i') . ' - ' . $newEnd->format('d M Y H:i') . '.';
+            $updatedNotes = trim(($booking->notes ? $booking->notes . "\n" : '') . $noteAppend);
+
+            $booking->update([
+                'start_date' => $newStart,
+                'end_date' => $newEnd,
+                'total_days' => $pricing['total_days'],
+                'driver_fee' => $pricing['driver_fee'],
+                'total_price' => $pricing['total_price'],
+                'notes' => $updatedNotes,
+            ]);
+
+            if ($booking->payment && $booking->payment->payment_status !== 'verified') {
+                $booking->payment->update([
+                    'amount' => $pricing['total_price'] + (float) $booking->deposit_amount,
+                ]);
+            }
+        });
+
+        $booking->user?->notify(new \App\Notifications\BookingStatusNotification(
+            'Jadwal Booking Diubah',
+            "Jadwal booking #{$booking->id} diubah menjadi {$newStart->format('d M Y H:i')} s/d {$newEnd->format('d M Y H:i')}.",
+            route('customer.rentals.show', $booking),
+            'info'
+        ));
+
+        \App\Models\AdminActivityLog::log('booking.rescheduled', $booking, "Booking #{$booking->id} dijadwalkan ulang ke {$newStart->format('d/m/Y H:i')} - {$newEnd->format('d/m/Y H:i')}.");
+
+        return back()->with('success', 'Jadwal booking berhasil diubah.');
     }
 
     /**

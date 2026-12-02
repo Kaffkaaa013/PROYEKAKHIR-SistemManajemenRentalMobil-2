@@ -84,6 +84,8 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->grou
 
     // Manajemen akun (admin, staff, customer)
     Route::resource('users', AdminUserController::class)->except(['show']);
+    Route::patch('/users/{user}/toggle-blacklist', [AdminUserController::class, 'toggleBlacklist'])->name('users.toggle-blacklist');
+    Route::get('/activity-logs', [\App\Http\Controllers\Admin\ActivityLogController::class, 'index'])->name('activity-logs.index');
 
     // Laporan transaksi & pendapatan
     Route::get('/reports', [AdminReportController::class, 'index'])->name('reports.index');
@@ -112,6 +114,7 @@ Route::middleware(['auth', 'role:admin,staff'])->prefix('admin')->name('admin.')
     Route::post('/rentals/{booking}/handover', [AdminRentalController::class, 'handover'])->name('rentals.handover');
     Route::post('/rentals/{booking}/return', [AdminRentalController::class, 'returnCar'])->name('rentals.return');
     Route::post('/rentals/{booking}/cancel', [AdminRentalController::class, 'cancel'])->name('rentals.cancel');
+    Route::post('/rentals/{booking}/reschedule', [AdminRentalController::class, 'reschedule'])->name('rentals.reschedule');
 
     // Lapor mobil bermasalah / butuh servis (petugas -> admin)
     Route::get('/car-reports/create', [AdminCarReportController::class, 'create'])->name('car-reports.create');

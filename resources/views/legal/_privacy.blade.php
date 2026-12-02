@@ -48,3 +48,10 @@
         <p>Untuk pertanyaan terkait privasi, hubungi kami melalui halaman <a href="{{ route('homepage') }}#kontak" class="text-blue-600 font-semibold hover:underline">Kontak</a>.</p>
     </section>
 </div>
+
+    <div>
+        <h3 class="font-bold text-slate-800 text-sm mb-1.5">Retensi &amp; Penghapusan Data</h3>
+        <p class="text-xs text-slate-600 leading-relaxed">
+            Data akun disimpan selama akun Anda aktif. Data pemesanan dan dokumen transaksi disimpan selama 5 tahun untuk keperluan hukum dan pembukuan. Anda dapat mengajukan permintaan penghapusan data akun dengan menghubungi layanan pelanggan (CS) kami.
+        </p>
+    </div>
