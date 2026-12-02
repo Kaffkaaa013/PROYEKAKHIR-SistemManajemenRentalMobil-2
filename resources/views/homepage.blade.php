@@ -38,36 +38,39 @@
                 </p>
 
                 {{-- Search bar - satu kesatuan, tanpa kartu --}}
-                <form action="{{ route('cars.index') }}" method="GET" class="mt-9 max-w-xl">
-                    <div class="flex flex-col sm:flex-row items-stretch gap-px overflow-hidden rounded-2xl border border-white/10 bg-ink-850">
-                        <div class="flex flex-1 items-center gap-2.5 px-4">
-                            <i data-lucide="search" class="h-4 w-4 shrink-0 text-slate-500"></i>
-                            <input
-                                type="text"
-                                name="search"
-                                placeholder="Cari merek atau model…"
-                                class="w-full bg-transparent py-3.5 text-sm text-white placeholder-slate-500 focus:outline-none"
-                            >
+                <form action="{{ route('cars.index') }}" method="GET" class="mt-9 max-w-2xl">
+                    <div class="overflow-hidden rounded-2xl border border-white/10 bg-ink-850 divide-y divide-white/[0.07]">
+                        <div class="grid grid-cols-1 sm:grid-cols-12 divide-y sm:divide-y-0 sm:divide-x divide-white/[0.07]">
+                            <div class="sm:col-span-7 flex items-center gap-2.5 px-4">
+                                <i data-lucide="search" class="h-4 w-4 shrink-0 text-slate-500"></i>
+                                <input
+                                    type="text"
+                                    name="search"
+                                    placeholder="Cari merek atau model…"
+                                    class="w-full bg-transparent py-3.5 text-sm text-white placeholder-slate-500 focus:outline-none"
+                                >
+                            </div>
+                            <div class="sm:col-span-5 flex items-center px-4">
+                                <select name="category_id" class="w-full cursor-pointer bg-transparent py-3.5 text-sm text-slate-300 focus:outline-none [&>option]:bg-ink-800">
+                                    <option value="">Semua tipe</option>
+                                    @foreach($categories as $cat)
+                                        <option value="{{ $cat->id }}">{{ $cat->name }}</option>
+                                    @endforeach
+                                </select>
+                            </div>
                         </div>
-                        <div class="hidden sm:block w-px bg-white/[0.07]"></div>
-                        <div class="flex items-center px-4 sm:w-44">
-                            <select name="category_id" class="w-full cursor-pointer bg-transparent py-3.5 text-sm text-slate-300 focus:outline-none [&>option]:bg-ink-800">
-                                <option value="">Semua tipe</option>
-                                @foreach($categories as $cat)
-                                    <option value="{{ $cat->id }}">{{ $cat->name }}</option>
-                                @endforeach
-                            </select>
+                        <div class="grid grid-cols-1 sm:grid-cols-12 divide-y sm:divide-y-0 sm:divide-x divide-white/[0.07]">
+                            <div class="sm:col-span-4 flex items-center px-4">
+                                <input type="date" name="start_date" min="{{ now()->format('Y-m-d') }}" title="Tanggal mulai" class="w-full bg-transparent py-3 text-xs text-slate-300 focus:outline-none [color-scheme:dark]">
+                            </div>
+                            <div class="sm:col-span-4 flex items-center px-4">
+                                <input type="date" name="end_date" min="{{ now()->format('Y-m-d') }}" title="Tanggal selesai" class="w-full bg-transparent py-3 text-xs text-slate-300 focus:outline-none [color-scheme:dark]">
+                            </div>
+                            <button type="submit" class="sm:col-span-4 group/btn flex items-center justify-center gap-2 bg-white px-6 py-3 text-sm font-bold text-ink-950 transition-colors duration-200 hover:bg-brand-300 cursor-pointer">
+                                <span>Cari</span>
+                                <i data-lucide="arrow-right" class="h-4 w-4 transition-transform duration-200 group-hover/btn:translate-x-0.5"></i>
+                            </button>
                         </div>
-                        <div class="hidden sm:block w-px bg-white/[0.07]"></div>
-                        <div class="flex items-center gap-2 px-4 sm:w-52">
-                            <input type="date" name="start_date" min="{{ now()->format('Y-m-d') }}" title="Tanggal mulai" class="w-full bg-transparent py-3.5 text-xs text-slate-300 focus:outline-none [color-scheme:dark]">
-                            <span class="text-slate-600">→</span>
-                            <input type="date" name="end_date" min="{{ now()->format('Y-m-d') }}" title="Tanggal selesai" class="w-full bg-transparent py-3.5 text-xs text-slate-300 focus:outline-none [color-scheme:dark]">
-                        </div>
-                        <button type="submit" class="group/btn flex items-center justify-center gap-2 bg-white px-6 py-3.5 text-sm font-bold text-ink-950 transition-colors duration-200 hover:bg-brand-300 sm:w-auto">
-                            <span>Cari</span>
-                            <i data-lucide="arrow-right" class="h-4 w-4 transition-transform duration-200 group-hover/btn:translate-x-0.5"></i>
-                        </button>
                     </div>
                 </form>
 
