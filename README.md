@@ -1,32 +1,187 @@
-## Fitur Rental dan Pengembalian Mobil
+# RentCar — Sistem Informasi Rental Mobil
 
-### Alur customer
-1. Login sebagai customer, lalu buka Dashboard Customer.
-2. Klik **Sewa Mobil Baru**, pilih mobil, tanggal mulai, tanggal selesai, dan isi catatan jika diperlukan.
-3. Sistem menghitung total hari dan biaya rental, lalu menyimpan pengajuan dengan status `pending`.
-4. Buka menu **Pengembalian Mobil** untuk melihat rental yang sudah berstatus `ongoing`.
-5. Isi kondisi mobil dan konfirmasi pengembalian. Sistem menyimpan tanggal pengembalian, menghitung keterlambatan, dan mengubah status booking menjadi `completed`.
+Aplikasi web rental mobil berbasis **Laravel 13** untuk keperluan demo/portfolio. Mendukung tiga role — **customer, staff, dan admin** — dengan alur sewa menyeluruh dari katalog, booking, pembayaran, serah terima, hingga pengembalian dan denda.
 
-### Alur admin
-1. Login sebagai admin dan buka Dashboard Admin.
-2. Pada daftar **Booking Terbaru**, klik **Konfirmasi** untuk mengubah status `pending` menjadi `confirmed`.
-3. Klik **Mulai Rental** untuk mengubah status `confirmed` menjadi `ongoing`. Setelah itu customer dapat memproses pengembalian.
+**Live demo:** https://rent-car-lake-eight.vercel.app
 
-Denda keterlambatan saat ini ditetapkan Rp100.000 per hari. Sistem menolak pengajuan jika mobil sudah memiliki booking aktif pada rentang tanggal yang bertabrakan. Fitur menggunakan tabel `bookings` dan `returns` yang sudah tersedia pada migration project.
+---
 
-## Fitur Pembayaran dan Verifikasi
+## Latar Belakang
 
-### Alur customer
-1. Setelah mengajukan sewa mobil atau melalui **Dashboard Customer**, buka daftar **Booking Aktif Saat Ini** pada pesanan yang berstatus **Menunggu Pembayaran**.
-2. Klik **Batalkan** jika ingin membatalkan pesanan sebelum membayar (status booking otomatis berubah menjadi `cancelled`), atau klik **Bayar Sekarang** untuk melanjutkan pembayaran.
-3. Pilih metode pembayaran (**Transfer Bank** atau **QRIS / E-Wallet**). Jika memilih **QRIS / E-Wallet**, kode QRIS akan muncul otomatis di bawah pilihan metode.
-4. Unggah bukti pembayaran (`JPG`, `PNG`, `WEBP`, atau `PDF`) lalu klik **Kirim Bukti Pembayaran**.
-5. Sistem menyimpan data pembayaran dengan status `pending` (tampil sebagai **Menunggu Verifikasi** pada **Dashboard Customer** dan menu **Pembayaran**) hingga diperiksa oleh admin. Jika pembayaran ditolak, customer dapat mengunggah ulang bukti pembayaran melalui tombol **Bayar Ulang**.
+Rental mobil konvensional masih banyak mengandalkan reservasi manual lewat WhatsApp atau telepon — pelanggan harus menanyakan ketersediaan satu per satu, pembayaran sering tidak tercatat dengan rapi, dan jadwal armada rawan bentrok. Aplikasi ini dibuat untuk mendigitalkan proses tersebut secara menyeluruh: pelanggan bisa memesan sendiri kapan saja, pembayaran diverifikasi admin, dan seluruh riwayat (booking, serah terima, denda, ulasan) tercatat dalam satu sistem yang rapi.
 
-### Alur admin
-1. Login sebagai admin dan buka **Dashboard Admin**. Pada daftar **Booking Terbaru**, pesanan yang belum dibayar ditandai sebagai **BELUM BAYAR**, sedangkan pesanan yang sudah mengunggah bukti pembayaran berstatus `pending`.
-2. Buka menu **Verifikasi Pembayaran** untuk melihat daftar transaksi masuk beserta informasi nama mobil, penyewa, metode, nominal, dan tombol **Buka Bukti**.
-3. Periksa bukti transfer yang diunggah penyewa, lalu klik **Terima** untuk menyetujui pembayaran (status pembayaran berubah menjadi `verified` dan status booking otomatis menjadi `confirmed`) atau klik **Tolak** jika bukti tidak valid (`rejected` dan booking menjadi `cancelled`).
-4. Setelah pembayaran diterima dan status booking menjadi `confirmed`, admin dapat langsung menekan tombol **Mulai Rental** untuk mengubah status booking menjadi `ongoing`.
+Selain itu, aplikasi ini juga dirancang sebagai studi kasus penerapan **role-based access control** (tiga role dengan wewenang berbeda), **audit trail** untuk aksi administratif, serta **deployment modern** di serverless (Vercel) dengan database terkelola (Supabase).
 
-Bukti pembayaran disimpan secara lokal pada direktori `storage/app/public/payments` (maksimal 1 GB) dan gambar kode QRIS ditempatkan pada `public/image/qris.png`. Fitur ini menggunakan tabel `payments` yang terhubung langsung dengan tabel `bookings`.
+---
+
+## Tech Stack
+
+| Layer | Teknologi |
+|---|---|
+| Backend | PHP 8.4, Laravel 13 |
+| Database | PostgreSQL (Supabase) — produksi, MySQL/SQLite — lokal & testing |
+| Frontend | Blade, Tailwind CSS (CDN), Lucide Icons, vanilla JS |
+| Storage | Laravel Storage (`public` disk) untuk bukti bayar & foto armada |
+| Deployment | Vercel (`vercel-php` runtime) + Vercel Cron |
+| Testing | PHPUnit 12 — 60 test, 353 assertions |
+
+---
+
+## Fitur per Role
+
+### Customer
+- Jelajahi katalog mobil dengan filter kategori, pencarian, dan cek ketersediaan tanggal
+- Booking mobil dengan perhitungan harga otomatis (per hari + biaya antar-jemput)
+- Pembayaran via Transfer Bank / QRIS dengan upload bukti (gambar/PDF)
+- Lacak status booking real-time: pending → confirmed → ongoing → completed
+- Ajukan pengembalian mobil dengan catatan kondisi & odometer
+- Bayar denda keterlambatan jika ada
+- Beri ulasan & rating setelah rental selesai
+- Notifikasi in-app untuk setiap perubahan status
+
+### Staff
+- Dashboard operasional harian
+- Verifikasi pembayaran masuk
+- Proses serah terima (handover) dan pengembalian kendaraan
+- Catat kondisi kendaraan, odometer, dan bahan bakar saat serah terima
+- Lapor masalah armada (mobil butuh servis) ke admin
+
+### Admin
+- Kelola data master: mobil (+ galeri foto & dokumen legalitas STNK/pajak/asuransi/servis), kategori, driver, zona antar-jemput
+- Konfirmasi, reschedule (dengan anti-konflik jadwal), dan batalkan booking
+- Verifikasi / tolak pembayaran dan pelunasan denda
+- Manajemen akun: tambah user, atur role, blacklist customer bermasalah
+- **Moderasi ulasan**: tampilkan/sembunyikan ulasan, pilih maksimal 6 ulasan unggulan untuk beranda
+- Laporan keuangan & operasional (pendapatan, deposit ditahan, piutang denda) + activity log audit trail
+- Pengaturan sistem: biaya denda, denda per hari, info kontak & perusahaan
+
+---
+
+## Alur Bisnis Utama
+
+### 1. Sewa → Bayar → Pakai → Kembali
+
+```
+Customer booking (pending)
+    → Admin/staff konfirmasi (confirmed)
+    → Customer upload bukti bayar → diverifikasi (verified)
+    → Handover: mobil diserahkan, status ongoing
+    → Customer ajukan pengembalian
+    → Staff/admin input kondisi akhir → completed
+    → Jika terlambat: denda otomatis dihitung (Rp100.000/hari)
+    → Customer bisa ulas setelah selesai
+```
+
+### 2. Aturan penting yang ditegakkan sistem
+
+- **Anti double-booking** — tanggal yang bertabrakan ditolak saat booking maupun reschedule
+- **Auto-expire** — booking pending yang lewat deadline pembayaran otomatis dibatalkan (via cron harian jam 07:00 WIB)
+- **Reschedule aman** — tanggal baru dihitung ulang harganya; ditolak jika pembayaran sudah diverifikasi dan total berubah
+- **Blacklist** — customer bermasalah diblokir dari booking baru
+- **Dokumen armada** — STNK, pajak, asuransi, dan jadwal servis dipantau; yang expired diberi tanda peringatan
+- **Audit trail** — aksi penting admin (verifikasi, reschedule, moderasi ulasan, dll) tercatat di activity log
+
+---
+
+## Setup Lokal
+
+**Prerequisites:** PHP 8.4+, Composer, Node.js, database (MySQL atau PostgreSQL)
+
+```bash
+# 1. Clone & install dependencies
+composer install
+npm install
+
+# 2. Environment
+cp .env.example .env
+php artisan key:generate
+
+# 3. Database — sesuaikan DB_* di .env, lalu:
+php artisan migrate --seed   # seed sekaligus data demo (armada, user, booking)
+
+# 4. Storage untuk upload
+php artisan storage:link
+
+# 5. Jalankan (terminal terpisah)
+php artisan serve     # backend → http://127.0.0.1:8000
+npm run dev           # frontend assets (opsional, Tailwind CDN tetap jalan)
+```
+
+Akun demo hasil seeder tersedia untuk tiga role utama:
+
+| Role | Email | Password |
+|---|---|---|
+| Admin | `admin@rentcar.com` | `admin123` |
+| Staff | `staff@rentcar.com` | `staff123` |
+| Customer | `fio@gmail.com` | `password123` |
+
+Akun customer lain (`rizki`, `budi.santoso`, `siti.nur`, `dewi.lestari`, `hendra.wijaya` @gmail.com) tersedia dengan password `password123`. Daftar lengkap ada di `database/seeders/UserSeeder.php`.
+
+---
+
+## Testing
+
+```bash
+php artisan test          # 60 test — pakai sqlite in-memory, tanpa DB eksternal
+php artisan test --filter=RentalFlowTest   # contoh filter per file
+```
+
+Test mencakup: alur rental end-to-end, pembayaran, pengembalian & denda, blacklist, reschedule, activity log, moderasi ulasan, dan smoke test semua route.
+
+---
+
+## Deployment (Vercel + Supabase)
+
+Produksi berjalan di Vercel dengan runtime `vercel-php`, database PostgreSQL di Supabase, region `sin1`.
+
+```bash
+# Setelah push ke GitHub, Vercel auto-deploy.
+# Build: npm ci && npm run build | Output: public/ | Entry: api/index.php
+```
+
+**Yang perlu diset manual di Vercel:**
+
+| Item | Keterangan |
+|---|---|
+| `DB_*` | Kredensial Supabase (pooler connection string) |
+| `APP_KEY`, `APP_URL` | Generate via `php artisan key:generate` |
+| `MAIL_*` | SMTP untuk notifikasi email (saat ini notifikasi utama via database/in-app) |
+| `CRON_SECRET` | Secret untuk endpoint `/cron/bookings-expire` |
+
+**Cron:** `vercel.json` menjadwalkan `GET /cron/bookings-expire?key=<CRON_SECRET>` harian (`0 0 * * *` ≈ 07:00 WIB) untuk auto-expire booking pending. Isi `path` di `vercel.json` dengan nilai `CRON_SECRET` yang sama.
+
+**Migrasi production:**
+
+```bash
+# Set .env sementara ke kredensial Supabase production, lalu:
+php artisan migrate --force
+# Kembalikan .env ke konfigurasi lokal
+```
+
+> Catatan: project ini sempat memakai dua database Supabase berbeda (`postgres` untuk live, `postgress` untuk lokal). Selalu pastikan `migrate --force` dijalankan ke database yang benar.
+
+---
+
+## Struktur Penting
+
+```
+app/Http/Controllers/
+├── Admin/        # dashboard, rental, payment, fine, car, user, review, report, dll
+├── Customer/     # dashboard, rental, payment, return, review, fine
+├── Staff/        # dashboard operasional
+└── *.php         # homepage, katalog publik, auth, profil, notifikasi
+
+resources/views/
+├── homepage.blade.php      # landing page (dark editorial theme)
+├── layouts/dashboard.blade.php  # shell dashboard semua role
+├── admin/  customer/  staff/    # halaman per role
+└── components/               # navbar, footer, car-card, dark-theme
+
+routes/web.php          # semua route web (role middleware per grup)
+vercel.json             # konfigurasi deploy + cron
+api/index.php           # entry point Vercel PHP runtime
+```
+
+**Desain:** tema dark "ops console" — palet `ink` + aksen sky, font Space Grotesk (display) + Inter (body). Halaman cetak (invoice, laporan print) sengaja tetap terang.
+
+---
