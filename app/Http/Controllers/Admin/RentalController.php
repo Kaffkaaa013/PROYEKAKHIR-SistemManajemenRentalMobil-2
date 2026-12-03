@@ -158,12 +158,39 @@ class RentalController extends Controller
     }
 
     /**
+     * Cek apakah mobil boleh diserahkan sekarang. Mengembalikan pesan error, atau null jika boleh.
+     */
+    private function handoverBlockedReason(Booking $booking): ?string
+    {
+        $booking->loadMissing('car');
+
+        if ($booking->start_date->gt(now()->addHours(2))) {
+            return 'Belum waktunya serah terima. Jadwal mulai: ' . $booking->start_date->format('d M Y H:i') . '.';
+        }
+
+        if (! $booking->car || $booking->car->status !== 'available') {
+            return 'Mobil sedang tidak tersedia (maintenance/nonaktif).';
+        }
+
+        $masihDipakai = Booking::where('car_id', $booking->car_id)
+            ->where('id', '!=', $booking->id)
+            ->where('booking_status', 'ongoing')
+            ->exists();
+
+        return $masihDipakai ? 'Mobil ini belum dikembalikan dari booking sebelumnya.' : null;
+    }
+
+    /**
      * Serah terima mobil ke customer (Confirmed -> Ongoing).
      */
     public function handover(Request $request, Booking $booking): RedirectResponse
     {
         if ($booking->booking_status !== 'confirmed') {
             return back()->with('error', 'Serah terima hanya dapat dilakukan untuk booking berstatus Confirmed.');
+        }
+
+        if ($reason = $this->handoverBlockedReason($booking)) {
+            return back()->with('error', $reason);
         }
 
         $validated = $request->validate([
@@ -366,6 +393,10 @@ class RentalController extends Controller
 
         if ($booking->isAwaitingDeliveryFee() && $target !== 'cancelled') {
             return back()->with('error', 'Ongkos antar belum dikonfirmasi. Input ongkos antar terlebih dahulu.');
+        }
+
+        if ($target === 'ongoing' && ($reason = $this->handoverBlockedReason($booking))) {
+            return back()->with('error', $reason);
         }
 
         if ($target === 'ongoing' && $booking->with_driver) {

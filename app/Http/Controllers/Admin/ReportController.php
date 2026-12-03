@@ -50,14 +50,17 @@ class ReportController extends Controller
             fwrite($out, "\xEF\xBB\xBF"); // BOM agar Excel membaca UTF-8
             fputcsv($out, ['ID', 'Tanggal Order', 'Customer', 'Peminjam', 'Mobil', 'Mulai', 'Selesai', 'Hari', 'Sopir', 'Biaya Sopir', 'Total Sewa', 'Status Booking', 'Status Bayar', 'Denda Telat', 'Denda Kerusakan', 'Total Denda', 'Status Denda']);
 
-            $this->query($from, $to, $status)->orderBy('id')->chunkById(200, function ($rows) use ($out): void {
+            // Cegah formula injection di Excel/Sheets: awali sel teks berbahaya dengan tanda petik.
+            $safe = fn ($v) => is_string($v) && preg_match('/^[=+\-@\t\r]/', $v) ? "'" . $v : $v;
+
+            $this->query($from, $to, $status)->orderBy('id')->chunkById(200, function ($rows) use ($out, $safe): void {
                 foreach ($rows as $b) {
                     fputcsv($out, [
                         $b->id,
                         $b->created_at->format('Y-m-d H:i'),
-                        $b->user->name ?? '-',
-                        $b->borrower_name ?? '-',
-                        trim(($b->car->brand ?? '') . ' ' . ($b->car->name ?? '')),
+                        $safe($b->user->name ?? '-'),
+                        $safe($b->borrower_name ?? '-'),
+                        $safe(trim(($b->car->brand ?? '') . ' ' . ($b->car->name ?? ''))),
                         $b->start_date->format('Y-m-d H:i'),
                         $b->end_date->format('Y-m-d H:i'),
                         $b->total_days,
@@ -102,7 +105,7 @@ class ReportController extends Controller
     }
 
     /**
-     * Pendapatan = pembayaran sewa terverifikasi + denda yang sudah lunas
+     * Pendapatan = total sewa (tanpa deposit) dari booking tidak batal yang pembayarannya terverifikasi + denda yang sudah lunas
      * pada booking yang dibuat dalam rentang tanggal terpilih.
      *
      * @return array<string, float|int>
@@ -111,9 +114,13 @@ class ReportController extends Controller
     {
         $rows = $this->query($from, $to, $status)->get();
 
-        $rental = (float) $rows->filter(fn ($b) => $b->payment?->payment_status === 'verified')->sum(fn ($b) => (float) $b->payment->amount);
-        $fines = (float) $rows->filter(fn ($b) => $b->carReturn?->fine_status === 'paid')->sum(fn ($b) => (float) $b->carReturn->total_fine);
-        $driver = (float) $rows->filter(fn ($b) => $b->payment?->payment_status === 'verified')->sum(fn ($b) => (float) $b->driver_fee);
+        $paid = $rows->filter(fn ($b) => $b->booking_status !== 'cancelled'
+            && $b->payment?->payment_status === 'verified');
+
+        $rental = (float) $paid->sum(fn ($b) => (float) $b->total_price); // tanpa deposit
+        $driver = (float) $paid->sum(fn ($b) => (float) $b->driver_fee);
+        $fines = (float) $rows->filter(fn ($b) => $b->carReturn?->fine_status === 'paid')
+            ->sum(fn ($b) => (float) $b->carReturn->total_fine);
         $depositHeld = (float) $rows->filter(fn ($b) => $b->deposit_status === 'held')->sum(fn ($b) => (float) $b->deposit_amount);
         $fineReceivable = (float) $rows->filter(fn ($b) => in_array($b->carReturn?->fine_status, ['unpaid', 'waiting'], true))
             ->sum(fn ($b) => (float) ($b->carReturn->fine_amount_due > 0 ? $b->carReturn->fine_amount_due : $b->carReturn->total_fine));

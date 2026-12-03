@@ -89,6 +89,13 @@ class Booking extends Model
         ];
     }
 
+    /** Booking yang pembayarannya terverifikasi dan tidak dibatalkan. */
+    public function scopePaidAndNotCancelled($query)
+    {
+        return $query->where('booking_status', '!=', 'cancelled')
+            ->whereHas('payment', fn ($p) => $p->where('payment_status', 'verified'));
+    }
+
     public function driver(): BelongsTo
     {
         return $this->belongsTo(Driver::class);

@@ -188,4 +188,12 @@ class Car extends Model
     {
         return $this->hasMany(Review::class);
     }
+
+    /**
+     * Apakah mobil sedang dipakai (ada booking ongoing) saat ini.
+     */
+    public function isRentedNow(): bool
+    {
+        return $this->bookings()->where('booking_status', 'ongoing')->exists();
+    }
 }

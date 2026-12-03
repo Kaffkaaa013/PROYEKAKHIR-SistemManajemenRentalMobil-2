@@ -135,6 +135,14 @@ class RentalController extends Controller
             'late_fee_accepted.accepted' => 'Anda harus menyetujui aturan denda keterlambatan untuk melanjutkan.',
         ]);
 
+        if (Booking::calculateDays($validated['start_date'], $validated['end_date']) > 30) {
+            return back()->withInput()->withErrors(['end_date' => 'Durasi sewa maksimal 30 hari.']);
+        }
+
+        if ($request->user()->bookings()->where('booking_status', 'pending')->count() >= 3) {
+            return back()->withInput()->with('error', 'Anda masih punya 3 booking yang belum dibayar. Selesaikan atau batalkan dulu.');
+        }
+
         // Nama & nomor peminjam dikunci mengikuti profil; input dari klien tidak dipercaya.
         $borrowerName = $request->user()->name;
         $borrowerPhone = trim((string) $request->user()->phone);
@@ -296,9 +304,25 @@ class RentalController extends Controller
             return back()->with('error', 'Hanya booking berstatus pending yang dapat dibatalkan.');
         }
 
-        $booking->update(['booking_status' => 'cancelled']);
+        $ok = DB::transaction(function () use ($booking) {
+            $b = Booking::whereKey($booking->id)->lockForUpdate()->first();
 
-        return back()->with('success', 'Booking berhasil dibatalkan.');
+            if (! $b || $b->booking_status !== 'pending') {
+                return false;
+            }
+
+            $b->update(['booking_status' => 'cancelled', 'cancelled_reason' => 'Dibatalkan customer']);
+
+            if ($b->payment && $b->payment->payment_status !== 'verified') {
+                $b->payment->update(['payment_status' => 'rejected']);
+            }
+
+            return true;
+        });
+
+        return $ok
+            ? back()->with('success', 'Booking dibatalkan.')
+            : back()->with('error', 'Hanya booking berstatus pending yang bisa dibatalkan.');
     }
 
     /**
