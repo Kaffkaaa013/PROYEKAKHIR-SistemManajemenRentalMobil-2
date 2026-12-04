@@ -275,6 +275,26 @@
                 </div>
             @endif
 
+            {{-- Laporan masalah mobil --}}
+            @if (in_array($booking->booking_status, ['ongoing', 'completed'], true))
+                <div class="rounded-2xl border border-white/[0.07] bg-ink-850 p-6">
+                    <h3 class="text-xs font-bold text-white uppercase tracking-[0.18em] mb-4">Masalah pada Mobil</h3>
+                    @php($openReport = \App\Models\CarReport::open()->where('car_id', $booking->car_id)->where('reported_by', auth()->id())->latest()->first())
+                    @if ($openReport)
+                        <div class="rounded-xl border border-amber-400/20 bg-amber-400/[0.06] px-4 py-3 text-xs text-amber-200/90">
+                            Laporan Anda ({{ \App\Models\CarReport::ISSUE_TYPES[$openReport->issue_type] ?? $openReport->issue_type }},
+                            {{ $openReport->created_at->format('d M Y H:i') }}) sedang diproses Admin.
+                            Mobil sementara tidak tampil untuk disewa.
+                        </div>
+                    @else
+                        <p class="text-xs text-slate-500 mb-4">Menemukan kerusakan atau mobil perlu servis? Laporkan ke Admin — unit otomatis disembunyikan dari customer lain.</p>
+                        <a href="{{ route('customer.rentals.report-issue', $booking) }}" class="inline-flex items-center gap-1.5 px-4 py-2 border border-amber-400/30 text-amber-300 hover:bg-amber-500/10 text-xs font-bold rounded-lg transition-colors">
+                            <i data-lucide="alert-triangle" class="w-3.5 h-3.5"></i> Laporkan Masalah
+                        </a>
+                    @endif
+                </div>
+            @endif
+
             {{-- Ulasan --}}
             @if ($booking->booking_status === 'completed')
                 <div class="rounded-2xl border border-white/[0.07] bg-ink-850 p-6">

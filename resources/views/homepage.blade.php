@@ -450,12 +450,12 @@
 
                 <div class="mt-8 flex items-center gap-10 border-t border-white/[0.07] pt-7">
                     <div>
-                        <p class="font-display text-2xl font-semibold text-white">500+</p>
+                        <p class="font-display text-2xl font-semibold text-white">{{ \App\Models\User::where('role', 'customer')->count() }}</p>
                         <p class="mt-0.5 text-[11px] font-medium uppercase tracking-wider text-slate-500">Penyewa</p>
                     </div>
                     <div class="h-8 w-px bg-white/[0.08]"></div>
                     <div>
-                        <p class="font-display text-2xl font-semibold text-white">50+</p>
+                        <p class="font-display text-2xl font-semibold text-white">{{ $cars->count() }}</p>
                         <p class="mt-0.5 text-[11px] font-medium uppercase tracking-wider text-slate-500">Unit</p>
                     </div>
                     <div class="h-8 w-px bg-white/[0.08]"></div>

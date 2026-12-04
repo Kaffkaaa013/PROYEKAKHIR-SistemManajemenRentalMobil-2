@@ -288,12 +288,19 @@ class RoleAndFeatureTest extends TestCase
         // rating tidak valid
         $this->actingAs($customer)->post(route('customer.reviews.store', $done), ['rating' => 9])->assertSessionHasErrors('rating');
 
-        // sukses sekali saja
+        // sukses sekali saja — ulasan masuk moderasi (belum tampil publik)
         $this->actingAs($customer)->post(route('customer.reviews.store', $done), ['rating' => 4, 'comment' => 'Bagus'])->assertSessionHas('success');
         $this->actingAs($customer)->post(route('customer.reviews.store', $done), ['rating' => 1])->assertSessionHas('error');
         $this->assertEquals(1, Review::count());
+        $this->assertFalse((bool) Review::firstOrFail()->is_visible);
 
-        // tampil di halaman detail mobil
+        // belum tampil di halaman detail mobil sebelum disetujui admin
+        $this->get(route('cars.show', $car))->assertOk()->assertDontSee('Bagus');
+
+        // admin setujui -> tampil
+        $admin = User::factory()->create(['role' => 'admin']);
+        $this->actingAs($admin)->patch(route('admin.reviews.toggle-visibility', Review::firstOrFail()))->assertRedirect();
+        $this->assertTrue((bool) Review::firstOrFail()->is_visible);
         $this->get(route('cars.show', $car))->assertOk()->assertSee('Bagus');
     }
 

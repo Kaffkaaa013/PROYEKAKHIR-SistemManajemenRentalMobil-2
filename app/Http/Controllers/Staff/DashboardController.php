@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Staff;
 use App\Http\Controllers\Controller;
 use App\Models\Booking;
 use App\Models\Car;
-use App\Models\CarReport;
 use App\Models\CarReturn;
 use App\Models\Payment;
 use Illuminate\View\View;
@@ -23,7 +22,6 @@ class DashboardController extends Controller
             'pendingPayments' => Payment::where('payment_status', 'pending')->whereNotNull('proof_image')->count(),
             'readyForHandover' => Booking::where('booking_status', 'confirmed')->count(),
             'ongoingCount' => Booking::where('booking_status', 'ongoing')->count(),
-            'myOpenReports' => CarReport::open()->where('reported_by', auth()->id())->count(),
             'waitingFines' => CarReturn::where('fine_status', 'waiting')->count(),
             'availableCars' => Car::where('status', 'available')->count(),
             'totalCars' => Car::count(),

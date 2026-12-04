@@ -47,7 +47,7 @@ class UserController extends Controller
             'phone' => ['nullable', 'string', 'max:20'],
             'address' => ['nullable', 'string', 'max:500'],
             'role' => ['required', Rule::in(self::ROLES)],
-            'password' => ['required', 'confirmed', Password::min(6)],
+            'password' => ['required', 'confirmed', Password::min(8)],
         ]);
 
         User::create($validated); // password otomatis di-hash oleh cast 'hashed'
@@ -68,7 +68,7 @@ class UserController extends Controller
             'phone' => ['nullable', 'string', 'max:20'],
             'address' => ['nullable', 'string', 'max:500'],
             'role' => ['required', Rule::in(self::ROLES)],
-            'password' => ['nullable', 'confirmed', Password::min(6)],
+            'password' => ['nullable', 'confirmed', Password::min(8)],
         ]);
 
         // Admin tidak boleh menurunkan role dirinya sendiri (mencegah terkunci dari sistem).

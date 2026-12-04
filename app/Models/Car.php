@@ -116,7 +116,7 @@ class Car extends Model
      */
     public function averageRating(): ?float
     {
-        $avg = $this->reviews_avg_rating ?? $this->reviews()->avg('rating');
+        $avg = $this->reviews_avg_rating ?? $this->reviews()->where('is_visible', true)->avg('rating');
 
         return $avg === null ? null : round((float) $avg, 1);
     }

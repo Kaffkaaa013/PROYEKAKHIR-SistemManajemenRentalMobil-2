@@ -121,13 +121,18 @@ class BusinessRulesAuditTest extends TestCase
     public function test_cannot_mark_car_problem_when_ongoing_or_upcoming_booking_exists(): void
     {
         $admin = User::factory()->create(['role' => 'admin']);
-        $staff = User::factory()->create(['role' => 'staff']);
         $customer = User::factory()->create(['role' => 'customer']);
+        $other = User::factory()->create(['role' => 'customer']);
         $car = $this->car();
-        $this->booking($customer, $car, ['booking_status' => 'confirmed']);
+        // Customer punya booking completed (boleh lapor), tapi ada booking confirmed mendatang di mobil yang sama.
+        $reporterBooking = $this->booking($customer, $car, [
+            'booking_status' => 'completed',
+            'start_date' => now()->subDays(5), 'end_date' => now()->subDays(3),
+        ]);
+        $this->booking($other, $car, ['booking_status' => 'confirmed']);
 
-        $this->actingAs($staff)->post(route('admin.car-reports.store'), [
-            'car_id' => $car->id, 'issue_type' => 'mesin', 'description' => 'Mesin overheat.',
+        $this->actingAs($customer)->post(route('customer.rentals.report-issue.store', $reporterBooking), [
+            'issue_type' => 'mesin', 'description' => 'Mesin overheat.',
         ])->assertSessionHas('error')->assertSessionHas('blocking_bookings');
         $this->assertSame('available', $car->fresh()->status);
 

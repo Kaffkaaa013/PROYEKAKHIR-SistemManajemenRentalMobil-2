@@ -283,22 +283,31 @@ class RentalEnhancementsTest extends TestCase
 
     // ---------- 5. Laporan mobil bermasalah ----------
 
-    public function test_staff_report_sets_maintenance_hides_car_and_notifies_admin(): void
+    public function test_customer_report_sets_maintenance_hides_car_and_notifies_admin(): void
     {
-        $staff = User::factory()->create(['role' => 'staff']);
         $admin = User::factory()->create(['role' => 'admin']);
         $customer = User::factory()->create(['role' => 'customer']);
         $car = $this->car('B 8 AA', 400000, 100000, 'Zenix Rahasia');
+        $booking = $this->ongoingBooking($customer, $car);
 
         $this->get(route('cars.index'))->assertSee('Zenix Rahasia');
 
-        $this->actingAs($staff)->post(route('admin.car-reports.store'), [
-            'car_id' => $car->id, 'issue_type' => 'mesin', 'description' => 'Mesin overheat saat dipakai.',
+        // Customer hanya bisa melaporkan mobil pada booking miliknya yang sedang/selesai disewa.
+        $this->actingAs($customer)->get(route('customer.rentals.report-issue', $booking))->assertOk();
+        $this->actingAs($customer)->post(route('customer.rentals.report-issue.store', $booking), [
+            'issue_type' => 'mesin', 'description' => 'Mesin overheat saat dipakai.',
         ])->assertSessionHasNoErrors();
 
         $this->assertSame('maintenance', $car->fresh()->status);
         $this->assertSame(1, CarReport::open()->count());
-        $this->assertSame(1, $admin->notifications()->where('data->title', 'Laporan Mobil Bermasalah')->count());
+        $this->assertSame($customer->id, CarReport::firstOrFail()->reported_by);
+        $this->assertSame(1, $admin->notifications()->where('data->title', 'Laporan Masalah Mobil dari Customer')->count());
+
+        // Laporan duplikat ditolak selama masih open.
+        $this->actingAs($customer)->post(route('customer.rentals.report-issue.store', $booking), [
+            'issue_type' => 'lainnya', 'description' => 'Laporan kedua.',
+        ])->assertSessionHas('error');
+        $this->assertSame(1, CarReport::open()->count());
 
         // Tidak tampil & tidak bisa disewa di sisi Customer
         $this->get(route('cars.index'))->assertDontSee('Zenix Rahasia');
@@ -315,20 +324,36 @@ class RentalEnhancementsTest extends TestCase
         $this->get(route('cars.index'))->assertSee('Zenix Rahasia');
     }
 
-    public function test_only_admin_can_list_and_resolve_reports_and_customer_cannot_report(): void
+    public function test_only_admin_can_list_and_resolve_reports_and_customer_cannot_report_others_booking(): void
     {
         $staff = User::factory()->create(['role' => 'staff']);
         $customer = User::factory()->create(['role' => 'customer']);
+        $other = User::factory()->create(['role' => 'customer']);
         $car = $this->car();
         $report = CarReport::create([
-            'car_id' => $car->id, 'reported_by' => $staff->id, 'issue_type' => 'lainnya', 'description' => 'Ban bocor', 'status' => 'open',
+            'car_id' => $car->id, 'reported_by' => $customer->id, 'issue_type' => 'lainnya', 'description' => 'Ban bocor', 'status' => 'open',
+        ]);
+        $otherBooking = $this->ongoingBooking($other, $car);
+        $pendingBooking = Booking::create([
+            'user_id' => $customer->id, 'car_id' => $car->id,
+            'start_date' => now()->addDays(5), 'end_date' => now()->addDays(7),
+            'total_days' => 2, 'total_price' => 800000, 'booking_status' => 'pending',
         ]);
 
-        $this->actingAs($staff)->get(route('admin.car-reports.create'))->assertOk();
+        // Admin saja yang bisa daftar & selesaikan laporan; staff & customer tidak bisa.
         $this->actingAs($staff)->get(route('admin.car-reports.index'))->assertForbidden();
         $this->actingAs($staff)->post(route('admin.car-reports.resolve', $report))->assertForbidden();
-        $this->actingAs($customer)->get(route('admin.car-reports.create'))->assertForbidden();
-        $this->actingAs($customer)->post(route('admin.car-reports.store'), ['car_id' => $car->id])->assertForbidden();
+        $this->actingAs($customer)->get(route('admin.car-reports.index'))->assertForbidden();
+
+        // Customer tidak bisa melaporkan booking orang lain (IDOR).
+        $this->actingAs($customer)->get(route('customer.rentals.report-issue', $otherBooking))->assertForbidden();
+        $this->actingAs($customer)->post(route('customer.rentals.report-issue.store', $otherBooking), [
+            'issue_type' => 'mesin', 'description' => 'Coba lapor booking orang.',
+        ])->assertForbidden();
+
+        // Booking pending belum bisa dilaporkan — harus ongoing/completed.
+        $this->actingAs($customer)->get(route('customer.rentals.report-issue', $pendingBooking))
+            ->assertRedirect(route('customer.rentals.show', $pendingBooking));
     }
 
     // ---------- 6. Sinkronisasi & soft delete ----------

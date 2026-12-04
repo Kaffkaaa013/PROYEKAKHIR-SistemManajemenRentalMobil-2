@@ -56,6 +56,8 @@ class ReviewController extends Controller
                 'car_id' => $booking->car_id,
                 'rating' => $validated['rating'],
                 'comment' => $validated['comment'] ?? null,
+                // Ulasan baru masuk moderasi: tampil publik hanya setelah admin menyetujui (toggle visibility).
+                'is_visible' => false,
             ]
         );
 
@@ -68,7 +70,7 @@ class ReviewController extends Controller
         $customerName = $booking->user->name ?? $request->user()->name;
         $carType = trim(($booking->car->brand ?? '') . ' ' . ($booking->car->name ?? ''));
 
-        $recipients = User::whereIn('role', ['admin', 'petugas'])->get();
+        $recipients = User::whereIn('role', [User::ROLE_ADMIN, User::ROLE_STAFF])->get();
 
         Notification::send($recipients, new BookingStatusNotification(
             'Ulasan Baru Masuk',
@@ -77,7 +79,7 @@ class ReviewController extends Controller
             'info'
         ));
 
-        return redirect()->route('customer.rentals.show', $booking)->with('success', 'Terima kasih! Ulasan Anda berhasil dikirim.');
+        return redirect()->route('customer.rentals.show', $booking)->with('success', 'Terima kasih! Ulasan Anda terkirim dan akan ditampilkan setelah disetujui admin.');
     }
 
     private function authorizeBooking(Request $request, Booking $booking): void

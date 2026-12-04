@@ -7,7 +7,7 @@
     <div class="mb-8 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-5">
         <div>
             <h1 class=" font-display text-2xl font-semibold text-white tracking-tight">Laporan Mobil Bermasalah</h1>
-            <p class="mt-1 text-sm text-slate-400">Laporan dari Petugas. Mobil terlapor berstatus Maintenance sampai diselesaikan.</p>
+            <p class="mt-1 text-sm text-slate-400">Laporan dari Customer. Mobil terlapor berstatus Maintenance sampai diselesaikan.</p>
         </div>
         <div class="flex gap-2 text-xs font-bold">
             @foreach (['open' => 'Terbuka', 'resolved' => 'Selesai', 'all' => 'Semua'] as $key => $label)

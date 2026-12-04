@@ -13,6 +13,7 @@ use App\Http\Controllers\Admin\SettingController as AdminSettingController;
 use App\Http\Controllers\Admin\UserController as AdminUserController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CarCatalogController;
+use App\Http\Controllers\Customer\CarReportController as CustomerCarReportController;
 use App\Http\Controllers\Customer\DashboardController as CustomerDashboardController;
 use App\Http\Controllers\Customer\FineController as CustomerFineController;
 use App\Http\Controllers\Customer\PaymentController as CustomerPaymentController;
@@ -125,10 +126,6 @@ Route::middleware(['auth', 'role:admin,staff'])->prefix('admin')->name('admin.')
     Route::post('/rentals/{booking}/reschedule', [AdminRentalController::class, 'reschedule'])->name('rentals.reschedule');
     Route::post('/rentals/{booking}/reassign-car', [AdminRentalController::class, 'reassignCar'])->name('rentals.reassign-car');
 
-    // Lapor mobil bermasalah / butuh servis (petugas -> admin)
-    Route::get('/car-reports/create', [AdminCarReportController::class, 'create'])->name('car-reports.create');
-    Route::post('/car-reports', [AdminCarReportController::class, 'store'])->name('car-reports.store');
-
     // Verifikasi Pembayaran
     Route::get('/payments', [AdminPaymentController::class, 'index'])->name('payments.index');
     Route::post('/payments/{payment}/verify', [AdminPaymentController::class, 'verify'])->name('payments.verify');
@@ -183,6 +180,10 @@ Route::middleware(['auth', 'role:customer'])->prefix('customer')->name('customer
     // Pelunasan Denda
     Route::get('/fines', [CustomerFineController::class, 'index'])->name('fines.index');
     Route::post('/fines/{booking}', [CustomerFineController::class, 'store'])->name('fines.store');
+
+    // Laporan masalah mobil (customer melaporkan unit yang disewanya)
+    Route::get('/rentals/{booking}/report-issue', [CustomerCarReportController::class, 'create'])->name('rentals.report-issue');
+    Route::post('/rentals/{booking}/report-issue', [CustomerCarReportController::class, 'store'])->name('rentals.report-issue.store');
 
     // Ulasan (hanya untuk booking completed milik sendiri)
     Route::get('/rentals/{booking}/review', [CustomerReviewController::class, 'create'])->name('reviews.create');

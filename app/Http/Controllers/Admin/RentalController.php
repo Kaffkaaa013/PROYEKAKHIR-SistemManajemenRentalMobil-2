@@ -509,6 +509,8 @@ class RentalController extends Controller
                 'booking_status' => $target,
                 // Konfirmasi menghentikan hitung mundur auto-cancel.
                 'expired_at' => $target === 'confirmed' ? null : $booking->expired_at,
+                // Deposit ditahan saat booking terkonfirmasi (konsisten dengan alur verifikasi pembayaran).
+                'deposit_status' => $target === 'confirmed' && ! $isCash && $booking->deposit_amount > 0 ? 'held' : $booking->deposit_status,
             ]);
 
             // Tunai: status bayar tetap unpaid (pending) sampai uang diterima saat serah terima.

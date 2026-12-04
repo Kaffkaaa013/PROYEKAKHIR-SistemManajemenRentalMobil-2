@@ -72,13 +72,5 @@
         </div>
     </div>
 
-    <div class="mt-4 rounded-xl border border-amber-400/20 bg-amber-400/[0.04] px-5 py-4 flex flex-wrap items-center justify-between gap-3">
-        <p class="text-sm text-amber-200/90">
-            Menemukan mobil bermasalah atau butuh servis? Laporkan ke Admin — mobil otomatis disembunyikan dari customer.
-            @if ($myOpenReports > 0) <span class="font-medium text-amber-200">({{ $myOpenReports }} laporan Anda masih diproses)</span>@endif
-        </p>
-        <a href="{{ route('admin.car-reports.create') }}" class="px-4 py-2 bg-amber-500 hover:bg-amber-400 text-ink-950 text-xs font-bold rounded-lg transition-colors">Lapor mobil bermasalah</a>
-    </div>
-
     <p class="mt-5 text-xs text-slate-600">Armada tersedia: {{ $availableCars }} dari {{ $totalCars }} unit.</p>
 @endsection
