@@ -4,9 +4,17 @@
 @section('page-title', 'Lapor Mobil Bermasalah')
 
 @section('content')
-    <div class="mb-8">
-        <h1 class=" font-display text-2xl font-semibold text-white tracking-tight">Lapor Mobil Bermasalah</h1>
-        <p class="mt-1 text-sm text-slate-400">Mobil otomatis berstatus <strong class="text-amber-300">Maintenance</strong> dan tidak tampil di halaman Customer.</p>
+    <div class="mb-8 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
+        <div>
+            <h1 class="font-display text-2xl font-semibold text-white tracking-tight">Lapor Mobil Bermasalah</h1>
+            <p class="mt-1 text-sm text-slate-400">Mobil otomatis berstatus <strong class="text-amber-300">Maintenance</strong> dan tidak tampil di halaman Customer.</p>
+        </div>
+
+        @if (auth()->user()->isAdmin())
+            <a href="{{ route('admin.car-reports.index') }}" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-white/10 bg-ink-850 hover:bg-ink-800 text-xs font-bold text-slate-200 transition-colors">
+                Daftar Semua Laporan
+            </a>
+        @endif
     </div>
 
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">

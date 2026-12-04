@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Car;
 use App\Models\CarCategory;
 use App\Models\CarImage;
+use App\Models\CarReport;
 use App\Services\PublicStorageService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -38,7 +39,7 @@ class CarController extends Controller
      */
     public function store(Request $request): RedirectResponse
     {
-        $validated = $request->validate([
+        $validated =$request->validate([
             'category_id' => ['required', 'exists:car_categories,id'],
             'name' => ['required', 'string', 'max:100'],
             'brand' => ['required', 'string', 'max:100'],
@@ -64,7 +65,7 @@ class CarController extends Controller
         $car = Car::create($validated);
 
         if ($request->hasFile('gallery')) {
-            foreach ($request->file('gallery') as $file) {
+            foreach ($request->file('gallery') as$file) {
                 $path = PublicStorageService::store($file, 'cars/gallery');
                 CarImage::create([
                     'car_id' => $car->id,
@@ -83,8 +84,7 @@ class CarController extends Controller
      */
     public function edit(Car $car): View
     {
-        $car->load('images');
-        $categories = CarCategory::orderBy('name')->get();
+        $car->load('images');$categories = CarCategory::orderBy('name')->get();
 
         return view('admin.cars.edit', compact('car', 'categories'));
     }
@@ -92,9 +92,9 @@ class CarController extends Controller
     /**
      * Perbarui data mobil.
      */
-    public function update(Request $request, Car $car): RedirectResponse
+    public function update(Request $request, Car$car): RedirectResponse
     {
-        $validated = $request->validate([
+        $validated =$request->validate([
             'category_id' => ['required', 'exists:car_categories,id'],
             'name' => ['required', 'string', 'max:100'],
             'brand' => ['required', 'string', 'max:100'],
@@ -118,7 +118,7 @@ class CarController extends Controller
         // Proteksi: unit tidak boleh ditandai bermasalah/nonaktif saat sedang dipakai customer (ongoing/overdue)
         // atau masih punya pesanan aktif mendatang (pending/confirmed).
         if (in_array($validated['status'], Car::PROBLEM_STATUSES, true) && ! in_array($car->status, Car::PROBLEM_STATUSES, true)) {
-            if ($rejection = $car->problemStatusRejection()) {
+            if ($rejection =$car->problemStatusRejection()) {
                 return back()
                     ->withInput()
                     ->with('error', $rejection['message'])
@@ -135,8 +135,20 @@ class CarController extends Controller
 
         $car->update($validated);
 
+        // Jika status mobil diubah menjadi available, tutup otomatis laporan maintenance yang masih terbuka.
+        if ($car->wasChanged('status') &&$car->status === 'available') {
+            CarReport::where('car_id', $car->id)
+                ->where('status', 'open')
+                ->update([
+                    'status' => 'resolved',
+                    'resolved_by' => $request->user()->id,
+                    'resolved_at' => now(),
+                    'resolution_note' => 'Status mobil diubah menjadi Available oleh Admin.',
+                ]);
+        }
+
         if ($request->hasFile('gallery')) {
-            foreach ($request->file('gallery') as $file) {
+            foreach ($request->file('gallery') as$file) {
                 $path = PublicStorageService::store($file, 'cars/gallery');
                 CarImage::create([
                     'car_id' => $car->id,

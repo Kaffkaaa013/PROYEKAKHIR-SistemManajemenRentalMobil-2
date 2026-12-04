@@ -21,6 +21,8 @@ class CarReportController extends Controller
      */
     public function index(Request $request): View
     {
+        $this->syncAvailableCars($request->user()->id);
+
         $status = $request->query('status', 'open');
 
         $reports = CarReport::with(['car', 'reporter', 'resolver'])
@@ -37,6 +39,8 @@ class CarReportController extends Controller
      */
     public function create(Request $request): View
     {
+        $this->syncAvailableCars($request->user()->id);
+
         $cars = Car::orderBy('brand')->orderBy('name')->get();
         $selectedCarId = $request->integer('car_id') ?: null;
 
@@ -69,6 +73,7 @@ class CarReportController extends Controller
             'description.min' => 'Keterangan terlalu singkat.',
         ]);
 
+        /** @var array{message: string, bookings: mixed}|null $rejection */
         $rejection = null;
 
         $report = DB::transaction(function () use ($request, $validated, &$rejection): ?CarReport {
@@ -99,8 +104,8 @@ class CarReportController extends Controller
         if (! $report) {
             return back()
                 ->withInput()
-                ->with('error', $rejection['message'])
-                ->with('blocking_bookings', $rejection['bookings']);
+                ->with('error', $rejection['message'] ?? 'Mobil tidak dapat dilaporkan bermasalah.')
+                ->with('blocking_bookings', $rejection['bookings'] ?? []);
         }
 
         $report->load(['car', 'reporter']);
@@ -115,12 +120,16 @@ class CarReportController extends Controller
             . ($upcoming > 0 ? " Ada {$upcoming} booking aktif/terjadwal pada mobil ini yang perlu ditindaklanjuti." : '');
 
         User::where('role', User::ROLE_ADMIN)->each(function (User $admin) use ($message): void {
-            $admin->notify(new BookingStatusNotification(
-                'Laporan Mobil Bermasalah',
-                $message,
-                route('admin.car-reports.index'),
-                'warning'
-            ));
+            try {
+                $admin->notify(new BookingStatusNotification(
+                    'Laporan Mobil Bermasalah',
+                    $message,
+                    route('admin.car-reports.index'),
+                    'warning'
+                ));
+            } catch (\Throwable $e) {
+                report($e);
+            }
         });
 
         return redirect()->route('admin.car-reports.create')
@@ -157,5 +166,20 @@ class CarReportController extends Controller
         });
 
         return back()->with('success', 'Laporan diselesaikan. Mobil kembali tersedia jika tidak ada laporan terbuka lainnya.');
+    }
+
+    /**
+     * Tutup laporan yang masih open apabila status mobil sudah diubah menjadi available.
+     */
+    private function syncAvailableCars(int $userId): void
+    {
+        CarReport::where('status', 'open')
+            ->whereHas('car', fn ($q) => $q->where('status', 'available'))
+            ->update([
+                'status' => 'resolved',
+                'resolved_by' => $userId,
+                'resolved_at' => now(),
+                'resolution_note' => 'Status mobil sudah Available.',
+            ]);
     }
 }
