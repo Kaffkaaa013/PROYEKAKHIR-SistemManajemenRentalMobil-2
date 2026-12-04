@@ -113,7 +113,7 @@
         <div class="mt-20 grid grid-cols-2 lg:grid-cols-4 border-t border-white/[0.07] pt-8">
             @foreach ([
                 ['value' => (string) $cars->count(), 'label' => 'Unit armada'],
-                ['value' => (string) \App\Models\User::where('role', 'customer')->count(), 'label' => 'Pelanggan terdaftar'],
+                ['value' => (string) \App\Models\Booking::where('booking_status', '!=', 'cancelled')->count(), 'label' => 'Total sewa'],
                 ['value' => $averageRating ? number_format($averageRating, 1) : '—', 'label' => 'Rating layanan'],
                 ['value' => \App\Models\Setting::get('company_hours', '24 jam'), 'label' => 'Jam operasional'],
             ] as $i => $stat)
@@ -450,8 +450,8 @@
 
                 <div class="mt-8 flex items-center gap-10 border-t border-white/[0.07] pt-7">
                     <div>
-                        <p class="font-display text-2xl font-semibold text-white">{{ \App\Models\User::where('role', 'customer')->count() }}</p>
-                        <p class="mt-0.5 text-[11px] font-medium uppercase tracking-wider text-slate-500">Penyewa</p>
+                        <p class="font-display text-2xl font-semibold text-white">{{ \App\Models\Booking::where('booking_status', '!=', 'cancelled')->count() }}</p>
+                        <p class="mt-0.5 text-[11px] font-medium uppercase tracking-wider text-slate-500">Total Sewa</p>
                     </div>
                     <div class="h-8 w-px bg-white/[0.08]"></div>
                     <div>
