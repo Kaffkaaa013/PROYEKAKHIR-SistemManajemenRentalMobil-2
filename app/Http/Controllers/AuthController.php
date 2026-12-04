@@ -123,6 +123,8 @@ class AuthController extends Controller
         Auth::login($user);
         $request->session()->regenerate();
 
+        $user->sendEmailVerificationNotification();
+
         return redirect()->route('customer.dashboard')->with('success', 'Pendaftaran akun berhasil! Selamat datang di RentCar, ' . $user->name . '.');
     }
 

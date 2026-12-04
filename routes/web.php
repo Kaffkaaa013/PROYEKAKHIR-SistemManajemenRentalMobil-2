@@ -47,6 +47,13 @@ Route::middleware('guest')->group(function () {
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
+    // Verifikasi Email
+    Route::get('/email/verify', [\App\Http\Controllers\EmailVerificationController::class, 'notice'])->name('verification.notice');
+    Route::get('/email/verify/{id}/{hash}', [\App\Http\Controllers\EmailVerificationController::class, 'verify'])
+        ->middleware('signed')->name('verification.verify');
+    Route::post('/email/verification-notification', [\App\Http\Controllers\EmailVerificationController::class, 'resend'])
+        ->middleware('throttle:6,1')->name('verification.send');
+
     // Edit Profil & Ganti Password (semua role)
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
@@ -152,6 +159,8 @@ Route::middleware(['auth', 'role:customer'])->prefix('customer')->name('customer
     Route::get('/dashboard', [CustomerDashboardController::class, 'index'])->name('dashboard');
 
     // Booking / Rental Customer
+    // Catatan: verifikasi email tersedia (route verification.*) tapi tidak wajib untuk demo —
+    // aktifkan middleware 'verified' di sini jika SMTP produksi sudah siap.
     Route::get('/rentals', [CustomerRentalController::class, 'index'])->name('rentals.index');
     Route::get('/rentals/create', [CustomerRentalController::class, 'create'])->name('rentals.create');
     Route::post('/rentals', [CustomerRentalController::class, 'store'])->name('rentals.store');

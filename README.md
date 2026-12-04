@@ -185,3 +185,44 @@ api/index.php           # entry point Vercel PHP runtime
 **Desain:** tema dark "ops console" — palet `ink` + aksen sky, font Space Grotesk (display) + Inter (body). Halaman cetak (invoice, laporan print) sengaja tetap terang.
 
 ---
+
+## Public API (Read-Only)
+
+Semua endpoint di bawah ini bersifat **read-only (`GET`)** tanpa autentikasi, dengan rate limit `60 request/menit` (`throttle:60,1`) dan format response JSON `{"data": ...}`.
+
+| Endpoint | Deskripsi | Parameter Query |
+| --- | --- | --- |
+| `GET /api/cars` | Daftar mobil tersedia (`status = available`) | `category_id`, `search`, `min_price`, `max_price`, `sort` (`price_asc`\|`price_desc`\|`newest`), `per_page` (default `12`, max `50`) |
+| `GET /api/cars/{id}` | Detail mobil tersedia + galeri & maks 10 ulasan terlihat | - |
+| `GET /api/categories` | Daftar kategori mobil | - |
+| `GET /api/reviews` | Daftar ulasan publik (`is_visible = true`) | `rating` (`1`-`5`), `car_id`, `per_page` |
+| `GET /api/settings/public` | Informasi publik (jam operasional, rekening bank, QRIS, denda/hari) | - |
+
+Contoh response `GET /api/cars`:
+
+```json
+{
+  "data": [
+    {
+      "id": 1,
+      "brand": "Toyota",
+      "name": "Avanza",
+      "plate_number": "B 1234 ABC",
+      "category": { "id": 1, "name": "MPV" },
+      "price_per_day": 350000,
+      "year": 2023,
+      "transmission": "automatic",
+      "seats": 7,
+      "image_url": "https://.../storage/cars/avanza.jpg",
+      "rating_avg": 4.8,
+      "reviews_count": 5
+    }
+  ],
+  "meta": {
+    "current_page": 1,
+    "last_page": 1,
+    "per_page": 12,
+    "total": 8
+  }
+}
+```
