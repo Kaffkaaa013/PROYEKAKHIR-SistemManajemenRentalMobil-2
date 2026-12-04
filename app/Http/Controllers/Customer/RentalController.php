@@ -131,8 +131,8 @@ class RentalController extends Controller
             'payment_method.required' => 'Metode pembayaran wajib dipilih.',
             'proof_image.image' => 'Bukti pembayaran harus berupa gambar.',
             'proof_image.max' => 'Ukuran bukti pembayaran maksimal 2MB.',
-            'terms_accepted.accepted' => 'Anda harus menyetujui Kebijakan Privasi dan Syarat & Ketentuan untuk melanjutkan.',
-            'late_fee_accepted.accepted' => 'Anda harus menyetujui aturan denda keterlambatan untuk melanjutkan.',
+            'terms_accepted.accepted' => 'Anda harus menyujui Kebijakan Privasi dan Syarat & Ketentuan untuk melanjutkan.',
+            'late_fee_accepted.accepted' => 'Anda harus menyujui aturan denda keterlambatan untuk melanjutkan.',
         ]);
 
         if (Booking::calculateDays($validated['start_date'], $validated['end_date']) > 30) {
@@ -159,6 +159,7 @@ class RentalController extends Controller
         $pickupType = $validated['pickup_type'];
         $deposit = (float) Setting::get('deposit_amount');
         $deadlineMinutes = (int) Setting::get('payment_deadline_minutes');
+        $isCash = $validated['payment_method'] === 'Tunai';
 
         // Titik penjemputan Di Kantor selalu alamat kantor dari server (kolom di form hanya tampilan terkunci).
         $deliveryAddress = $pickupType === 'delivery' ? trim((string) ($validated['delivery_address'] ?? '')) : null;
@@ -173,7 +174,7 @@ class RentalController extends Controller
         );
 
         // Pengecekan ketersediaan + penyimpanan dalam satu transaksi dengan kunci baris mobil (anti double-booking).
-        $result = DB::transaction(function () use ($request, $validated, $withDriver, $pickupType, $pickupLocation, $deliveryAddress, $delivery, $deposit, $deadlineMinutes, $borrowerName, $borrowerPhone) {
+        $result = DB::transaction(function () use ($request, $validated, $withDriver, $pickupType, $pickupLocation, $deliveryAddress, $delivery, $deposit, $deadlineMinutes, $borrowerName, $borrowerPhone, $isCash) {
             $car = Car::whereKey($validated['car_id'])->lockForUpdate()->first();
 
             if (! $car || $car->status !== 'available') {
@@ -210,8 +211,8 @@ class RentalController extends Controller
                 'deposit_amount' => $deposit,
                 'deposit_status' => 'unpaid',
                 'booking_status' => 'pending',
-                // Ongkos menunggu Admin: tenggat bayar baru berjalan setelah Admin mengonfirmasi ongkos.
-                'payment_deadline' => $awaitingFee ? null : now()->addMinutes($deadlineMinutes),
+                // Ongkos menunggu Admin atau metode Tunai: tidak menggunakan tenggat auto-cancel upload bukti.
+                'payment_deadline' => ($awaitingFee || $isCash) ? null : now()->addMinutes($deadlineMinutes),
                 'notes' => $validated['notes'] ?? null,
                 'terms_accepted_at' => now(),
                 'late_fee_accepted_at' => now(),
@@ -219,7 +220,7 @@ class RentalController extends Controller
 
             // Bukti bayar hanya disimpan jika nominal sudah final dan metode bukan Tunai.
             $proofPath = null;
-            if (! $awaitingFee && $validated['payment_method'] !== 'Tunai' && $request->hasFile('proof_image')) {
+            if (! $awaitingFee && ! $isCash && $request->hasFile('proof_image')) {
                 $proofPath = PublicStorageService::store($request->file('proof_image'), 'payments');
             }
 
@@ -229,7 +230,7 @@ class RentalController extends Controller
                 'amount' => $grandTotal + $deposit,
                 'proof_image' => $proofPath,
                 'payment_status' => 'pending',
-                'paid_at' => $proofPath ? now() : null,
+                'paid_at' => ($proofPath || $isCash) ? now() : null,
             ]);
 
             return ['booking' => $booking];
@@ -242,29 +243,42 @@ class RentalController extends Controller
         /** @var Booking $booking */
         $booking = $result['booking'];
 
-        User::whereIn('role', [User::ROLE_ADMIN, User::ROLE_STAFF])
-            ->each(function ($staff) use ($booking) {
-                $staff->notify(new BookingStatusNotification(
-                    'Booking Baru Masuk',
-                    "Booking #{$booking->id} oleh {$booking->borrower_name} menunggu verifikasi.",
-                    route('admin.rentals.show', $booking),
-                    'info'
-                ));
-            });
+        try {
+            User::whereIn('role', [User::ROLE_ADMIN, User::ROLE_STAFF])
+                ->each(function ($staff) use ($booking, $isCash) {
+                    $methodInfo = $isCash ? ' (Metode Tunai - Menunggu Konfirmasi)' : '';
+                    $staff->notify(new BookingStatusNotification(
+                        'Booking Baru Masuk',
+                        "Booking #{$booking->id} oleh {$booking->borrower_name}{$methodInfo} menunggu verifikasi.",
+                        route('admin.rentals.show', $booking),
+                        'info'
+                    ));
+                });
+
+            if ($booking->isAwaitingDeliveryFee()) {
+                User::where('role', User::ROLE_ADMIN)->each(function ($admin) use ($booking) {
+                    $admin->notify(new BookingStatusNotification(
+                        'Ongkos Antar Perlu Dikonfirmasi',
+                        "Booking #{$booking->id} diantar ke luar Jabodetabek. Mohon input ongkos antar agar customer dapat membayar.",
+                        route('admin.rentals.show', $booking),
+                        'warning'
+                    ));
+                });
+            }
+        } catch (\Throwable $e) {
+            report($e);
+        }
 
         if ($booking->isAwaitingDeliveryFee()) {
-            User::where('role', User::ROLE_ADMIN)->each(function ($admin) use ($booking) {
-                $admin->notify(new BookingStatusNotification(
-                    'Ongkos Antar Perlu Dikonfirmasi',
-                    "Booking #{$booking->id} diantar ke luar Jabodetabek. Mohon input ongkos antar agar customer dapat membayar.",
-                    route('admin.rentals.show', $booking),
-                    'warning'
-                ));
-            });
-
             return redirect()
                 ->route('customer.rentals.show', $booking)
                 ->with('success', 'Booking dibuat. Ongkos antar ke luar Jabodetabek menunggu konfirmasi Admin; Anda dapat membayar setelah ongkos dikonfirmasi.');
+        }
+
+        if ($isCash) {
+            return redirect()
+                ->route('customer.rentals.show', $booking)
+                ->with('success', 'Booking berhasil dibuat dengan metode pembayaran Tunai. Menunggu konfirmasi Admin.');
         }
 
         return redirect()
@@ -403,15 +417,19 @@ class RentalController extends Controller
         $customerName = $booking->borrower_name ?? $booking->user->name ?? 'Customer';
         $carName = trim(($booking->car->brand ?? '') . ' ' . ($booking->car->name ?? ''));
 
-        User::whereIn('role', [User::ROLE_ADMIN, User::ROLE_STAFF])
-            ->each(function ($staff) use ($booking, $customerName, $carName) {
-                $staff->notify(new BookingStatusNotification(
-                    'Permintaan Pembatalan Booking',
-                    "Booking #{$booking->id} ({$carName}) oleh {$customerName} mengajukan permintaan pembatalan sewa.",
-                    route('admin.rentals.show', $booking),
-                    'warning'
-                ));
-            });
+        try {
+            User::whereIn('role', [User::ROLE_ADMIN, User::ROLE_STAFF])
+                ->each(function ($staff) use ($booking, $customerName, $carName) {
+                    $staff->notify(new BookingStatusNotification(
+                        'Permintaan Pembatalan Booking',
+                        "Booking #{$booking->id} ({$carName}) oleh {$customerName} mengajukan permintaan pembatalan sewa.",
+                        route('admin.rentals.show', $booking),
+                        'warning'
+                    ));
+                });
+        } catch (\Throwable $e) {
+            report($e);
+        }
 
         return back()->with('success', 'Permintaan pembatalan booking berhasil dikirim ke Admin dan Petugas. Menunggu konfirmasi pembatalan.');
     }
@@ -449,15 +467,19 @@ class RentalController extends Controller
             'handover_dispute_note' => $validated['handover_dispute_note'],
         ]);
 
-        User::whereIn('role', [User::ROLE_ADMIN, User::ROLE_STAFF])
-            ->each(function ($staff) use ($booking, $validated) {
-                $staff->notify(new BookingStatusNotification(
-                    'Laporan Kondisi Serah Terima',
-                    "Booking #{$booking->id}: customer melaporkan masalah kondisi awal ({$validated['handover_dispute_note']}).",
-                    route('admin.rentals.show', $booking),
-                    'warning'
-                ));
-            });
+        try {
+            User::whereIn('role', [User::ROLE_ADMIN, User::ROLE_STAFF])
+                ->each(function ($staff) use ($booking, $validated) {
+                    $staff->notify(new BookingStatusNotification(
+                        'Laporan Kondisi Serah Terima',
+                        "Booking #{$booking->id}: customer melaporkan masalah kondisi awal ({$validated['handover_dispute_note']}).",
+                        route('admin.rentals.show', $booking),
+                        'warning'
+                    ));
+                });
+        } catch (\Throwable $e) {
+            report($e);
+        }
 
         return back()->with('success', 'Laporan kondisi awal telah dikirim ke Admin dan Petugas.');
     }

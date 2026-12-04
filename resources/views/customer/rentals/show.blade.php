@@ -312,6 +312,16 @@
                             {{ $booking->payment->payment_status }}
                         </span>
                     </div>
+                    @if ($booking->payment->payment_method === 'Tunai')
+                        <div class="mt-3 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-400">
+                            <p class="font-bold">Pembayaran Selesai</p>
+                            <p class="mt-0.5 text-[11px] opacity-90">
+                                {{ $booking->booking_status === 'pending'
+                                    ? 'Menunggu konfirmasi Admin. Uang akan tercatat ke laporan saat masa sewa berjalan (Ongoing).'
+                                    : 'Pembayaran tunai telah dikonfirmasi.' }}
+                            </p>
+                        </div>
+                    @endif
                     @if ($booking->payment->payment_status === 'verified')
                         <div class="pt-2">
                             <a href="{{ route('customer.rentals.invoice', $booking) }}" target="_blank"
@@ -354,7 +364,7 @@
                 </div>
             @endif
 
-            @if ($booking->booking_status === 'pending' && ! $booking->isAwaitingDeliveryFee() && (! $booking->payment || $booking->payment->payment_status !== 'verified'))
+            @if ($booking->booking_status === 'pending' && ! $booking->isAwaitingDeliveryFee() && $booking->payment?->payment_method !== 'Tunai' && (! $booking->payment || $booking->payment->payment_status !== 'verified'))
                 <form action="{{ route('customer.payments.store', $booking) }}" method="POST" enctype="multipart/form-data" class="space-y-3.5 pt-5 border-t border-white/[0.07]">
                     @csrf
                     <div>
