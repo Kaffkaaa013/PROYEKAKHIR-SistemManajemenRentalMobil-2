@@ -133,11 +133,12 @@ class Car extends Model
     }
 
     /**
-     * Mobil yang boleh tampil di halaman Customer (Maintenance disembunyikan).
+     * Mobil yang boleh tampil di halaman Customer (hanya yang benar-benar bisa disewa;
+     * maintenance & unavailable disembunyikan).
      */
     public function scopeVisibleToCustomers($query)
     {
-        return $query->where('status', '!=', 'maintenance');
+        return $query->where('status', 'available');
     }
 
     /**

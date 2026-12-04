@@ -43,6 +43,10 @@ class ReviewController extends Controller
      */
     public function toggleFeatured(Review $review): RedirectResponse
     {
+        if (! $review->is_featured && ! $review->is_visible) {
+            return back()->with('error', 'Ulasan tersembunyi tidak dapat ditandai sebagai unggulan. Tampilkan dulu ulasannya.');
+        }
+
         if (! $review->is_featured) {
             $featuredCount = Review::where('is_featured', true)->where('is_visible', true)->count();
 

@@ -43,9 +43,7 @@ class CarCatalogController extends Controller
                 if ($end->greaterThanOrEqualTo($start)) {
                     $query->where('status', 'available')
                         ->whereDoesntHave('bookings', function ($q) use ($start, $end) {
-                            $q->activeSchedule()
-                                ->where('start_date', '<', $end)
-                                ->where('end_date', '>', $start);
+                            $q->activeSchedule()->overlapping($start, $end);
                         });
                 }
             } catch (\Throwable) {

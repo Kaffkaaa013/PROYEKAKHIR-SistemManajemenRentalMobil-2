@@ -79,6 +79,13 @@ class CarReportController extends Controller
         $report = DB::transaction(function () use ($request, $validated, &$rejection): ?CarReport {
             $car = Car::whereKey($validated['car_id'])->lockForUpdate()->firstOrFail();
 
+            // Anti-duplikat: satu laporan open per mobil, siapapun pelapornya.
+            if (CarReport::open()->where('car_id', $car->id)->exists()) {
+                $rejection = ['message' => 'Mobil ini sudah memiliki laporan masalah yang masih diproses.', 'bookings' => []];
+
+                return null;
+            }
+
             // Proteksi: tidak boleh ditandai bermasalah saat sedang dipakai customer atau masih ada pesanan mendatang.
             if (! in_array($car->status, Car::PROBLEM_STATUSES, true)) {
                 $rejection = $car->problemStatusRejection();

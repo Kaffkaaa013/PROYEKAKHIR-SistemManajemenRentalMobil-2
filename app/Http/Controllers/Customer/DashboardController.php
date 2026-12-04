@@ -49,6 +49,7 @@ class DashboardController extends Controller
 
         // Maksimal 10 ulasan terbaik (rating tertinggi & terbaru di posisi teratas)
         $reviews = Review::with(['user', 'car'])
+            ->where('is_visible', true)
             ->orderByDesc('rating')
             ->orderByDesc('created_at')
             ->orderByDesc('id')

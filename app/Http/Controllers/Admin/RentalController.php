@@ -430,6 +430,9 @@ class RentalController extends Controller
                 $booking->update([
                     'deposit_status' => $depositRefunded > 0 ? 'refunded' : 'forfeited',
                 ]);
+            } else {
+                // Tanpa uang jaminan: pastikan status tidak tertinggal 'held' dari proses serah terima.
+                $booking->update(['deposit_status' => 'refunded']);
             }
 
             if ($booking->driver_id) {
