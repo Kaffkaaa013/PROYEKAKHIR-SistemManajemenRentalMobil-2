@@ -182,6 +182,7 @@ Route::middleware(['auth', 'role:customer'])->prefix('customer')->name('customer
     Route::post('/fines/{booking}', [CustomerFineController::class, 'store'])->name('fines.store');
 
     // Laporan masalah mobil (customer melaporkan unit yang disewanya)
+    Route::get('/car-reports', [CustomerCarReportController::class, 'index'])->name('car-reports.index');
     Route::get('/rentals/{booking}/report-issue', [CustomerCarReportController::class, 'create'])->name('rentals.report-issue');
     Route::post('/rentals/{booking}/report-issue', [CustomerCarReportController::class, 'store'])->name('rentals.report-issue.store');
 

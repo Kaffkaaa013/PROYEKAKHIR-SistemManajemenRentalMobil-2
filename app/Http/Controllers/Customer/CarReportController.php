@@ -17,6 +17,26 @@ use Illuminate\View\View;
 class CarReportController extends Controller
 {
     /**
+     * Daftar booking yang bisa dilaporkan + status laporan masalah customer.
+     */
+    public function index(Request $request): View
+    {
+        $bookings = $request->user()
+            ->bookings()
+            ->with('car')
+            ->whereIn('booking_status', ['ongoing', 'completed'])
+            ->latest()
+            ->get();
+
+        $openReports = CarReport::open()
+            ->where('reported_by', $request->user()->id)
+            ->get()
+            ->keyBy('car_id');
+
+        return view('customer.car-reports.index', compact('bookings', 'openReports'));
+    }
+
+    /**
      * Form laporan masalah mobil untuk booking yang pernah disewa customer.
      */
     public function create(Request $request, Booking $booking): View|RedirectResponse
