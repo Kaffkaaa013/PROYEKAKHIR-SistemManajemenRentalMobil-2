@@ -34,6 +34,14 @@ class Driver extends Model
         return $this->hasMany(Booking::class);
     }
 
+    /**
+     * Sopir yang masih aktif (tidak resign / inactive).
+     */
+    public function scopeActive($query)
+    {
+        return $query->where('status', '!=', 'inactive');
+    }
+
     public function activeBookings(): HasMany
     {
         return $this->hasMany(Booking::class)->whereIn('booking_status', ['confirmed', 'ongoing']);

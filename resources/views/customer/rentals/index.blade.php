@@ -97,7 +97,10 @@
                                         <span class="text-xs text-slate-600">—</span>
                                     @endif
                                 </td>
-                                <td class="px-5 py-3.5 text-right">
+                                <td class="px-5 py-3.5 text-right space-x-1.5 whitespace-nowrap">
+                                    @if ($booking->canViewInvoice())
+                                        <a href="{{ route('customer.rentals.invoice', $booking) }}" target="_blank" class="inline-block px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-lg transition-colors">Invoice</a>
+                                    @endif
                                     <a href="{{ route('customer.rentals.show', $booking) }}" class="inline-block px-3 py-1.5 border border-white/15 text-slate-300 hover:bg-white/5 text-xs font-medium rounded-lg transition-colors">
                                         Detail
                                     </a>

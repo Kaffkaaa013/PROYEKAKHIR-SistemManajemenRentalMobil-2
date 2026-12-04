@@ -69,8 +69,19 @@ class CarReportController extends Controller
             'description.min' => 'Keterangan terlalu singkat.',
         ]);
 
-        $report = DB::transaction(function () use ($request, $validated): CarReport {
+        $rejection = null;
+
+        $report = DB::transaction(function () use ($request, $validated, &$rejection): ?CarReport {
             $car = Car::whereKey($validated['car_id'])->lockForUpdate()->firstOrFail();
+
+            // Proteksi: tidak boleh ditandai bermasalah saat sedang dipakai customer atau masih ada pesanan mendatang.
+            if (! in_array($car->status, Car::PROBLEM_STATUSES, true)) {
+                $rejection = $car->problemStatusRejection();
+
+                if ($rejection) {
+                    return null;
+                }
+            }
 
             $report = CarReport::create([
                 'car_id' => $car->id,
@@ -84,6 +95,13 @@ class CarReportController extends Controller
 
             return $report;
         });
+
+        if (! $report) {
+            return back()
+                ->withInput()
+                ->with('error', $rejection['message'])
+                ->with('blocking_bookings', $rejection['bookings']);
+        }
 
         $report->load(['car', 'reporter']);
 

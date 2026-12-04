@@ -116,6 +116,7 @@ Route::middleware(['auth', 'role:admin,staff'])->prefix('admin')->name('admin.')
     Route::post('/rentals/{booking}/return', [AdminRentalController::class, 'returnCar'])->name('rentals.return');
     Route::post('/rentals/{booking}/cancel', [AdminRentalController::class, 'cancel'])->name('rentals.cancel');
     Route::post('/rentals/{booking}/reschedule', [AdminRentalController::class, 'reschedule'])->name('rentals.reschedule');
+    Route::post('/rentals/{booking}/reassign-car', [AdminRentalController::class, 'reassignCar'])->name('rentals.reassign-car');
 
     // Lapor mobil bermasalah / butuh servis (petugas -> admin)
     Route::get('/car-reports/create', [AdminCarReportController::class, 'create'])->name('car-reports.create');

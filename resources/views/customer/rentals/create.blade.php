@@ -4,6 +4,19 @@
 @section('page-title', 'Sewa Mobil')
 
 @section('content')
+    @if (($unpaidFine ?? 0) > 0)
+        @if ($unpaidFine > $fineBlockThreshold)
+            <div class="mb-5 p-4 rounded-xl bg-rose-500/15 border border-rose-500/40 text-sm text-rose-200">
+                <strong>Pemesanan diblokir.</strong> Tunggakan denda Anda Rp {{ number_format($unpaidFine, 0, ',', '.') }} melebihi batas Rp {{ number_format($fineBlockThreshold, 0, ',', '.') }}.
+                <a href="{{ route('customer.fines.index') }}" class="underline font-semibold">Lunasi denda terlebih dahulu</a>.
+            </div>
+        @else
+            <div class="mb-5 p-4 rounded-xl bg-amber-400/15 border border-amber-400/40 text-sm text-amber-200">
+                <strong>Peringatan:</strong> Anda masih memiliki tunggakan denda Rp {{ number_format($unpaidFine, 0, ',', '.') }}.
+                <a href="{{ route('customer.fines.index') }}" class="underline font-semibold">Lihat &amp; lunasi</a>.
+            </div>
+        @endif
+    @endif
     <div class="mb-8">
         <h1 class=" font-display text-2xl font-semibold text-white tracking-tight">Pemesanan Mobil</h1>
         <p class="mt-1 text-sm text-slate-400">Pilih unit, tentukan jadwal, lalu pilih layanan. Sistem mengecek ketersediaan otomatis.</p>
@@ -273,7 +286,7 @@
                     <span class="text-slate-500">Ongkos Antar</span>
                     <span id="summaryDelivery" class="font-semibold text-slate-300 text-right">Rp 0</span>
                 </div>
-                <div class="flex justify-between">
+                <div class="flex justify-between {{ $depositAmount > 0 ? '' : 'hidden' }}">
                     <span class="text-slate-500">Deposit (dikembalikan)</span>
                     <span id="summaryDeposit" class="font-semibold text-slate-300">Rp {{ number_format($depositAmount, 0, ',', '.') }}</span>
                 </div>

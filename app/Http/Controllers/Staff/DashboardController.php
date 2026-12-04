@@ -29,6 +29,7 @@ class DashboardController extends Controller
             'totalCars' => Car::count(),
             'handoverQueue' => Booking::with(['user', 'car'])->where('booking_status', 'confirmed')->orderBy('start_date')->take(6)->get(),
             'ongoingRentals' => Booking::with(['user', 'car'])->where('booking_status', 'ongoing')->orderBy('end_date')->take(8)->get(),
+            'scheduleConflicts' => Booking::overdueConflicts(),
         ]);
     }
 }

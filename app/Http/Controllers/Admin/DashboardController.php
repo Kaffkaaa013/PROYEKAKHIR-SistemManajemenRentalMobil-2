@@ -24,25 +24,8 @@ class DashboardController extends Controller
         $totalCustomers = User::where('role', 'customer')->count();
         $totalBookings = Booking::count();
 
-        // Query pendapatan sewa: non-tunai terverifikasi (aktif/selesai/batal saat ongoing) + tunai yang sudah ongoing/selesai
-        $verifiedRevenueQuery = Booking::where(function ($q) {
-            $q->whereHas('payment', fn ($p) => $p->where('payment_method', '!=', 'Tunai')->where('payment_status', 'verified'))
-                ->where(function ($sub) {
-                    $sub->where('booking_status', '!=', 'cancelled')
-                        ->orWhereNotNull('cancel_requested_at')
-                        ->orWhereHas('carReturn', fn ($r) => $r->where('condition_description', 'like', '%[PERMINTAAN_PEMBATALAN]%'));
-                });
-        })->orWhere(function ($q) {
-            $q->whereHas('payment', fn ($p) => $p->where('payment_method', 'Tunai'))
-                ->where(function ($sub) {
-                    $sub->whereIn('booking_status', ['ongoing', 'completed'])
-                        ->orWhereNotNull('cancel_requested_at')
-                        ->orWhereHas('carReturn', fn ($r) => $r->where('condition_description', 'like', '%[PERMINTAAN_PEMBATALAN]%'));
-                });
-        });
-
-        // Pendapatan = sewa (tanpa deposit) terverifikasi + denda lunas
-        $totalRevenue = (float) (clone $verifiedRevenueQuery)->sum('total_price')
+        // Pendapatan = sewa (tanpa deposit) dari booking tidak batal yang sudah dibayar + denda lunas
+        $totalRevenue = (float) Booking::paidAndNotCancelled()->sum('total_price')
             + (float) CarReturn::where('fine_status', 'paid')->sum('total_fine');
 
         // Status booking breakdown
@@ -69,7 +52,7 @@ class DashboardController extends Controller
             ->get();
 
         // Grafik 6 bulan: satu query, dikelompokkan per bulan
-        $monthly = (clone $verifiedRevenueQuery)
+        $monthly = Booking::paidAndNotCancelled()
             ->where('created_at', '>=', now()->subMonths(5)->startOfMonth())
             ->get(['created_at', 'total_price'])
             ->groupBy(fn ($b) => $b->created_at->format('Y-m'))
@@ -91,6 +74,9 @@ class DashboardController extends Controller
             'maintenance' => Car::where('status', 'maintenance')->count(),
         ];
 
+        // Konflik estafet: penyewa A telat (overdue) sementara penyewa B pada mobil yang sama sudah menunggu.
+        $scheduleConflicts = Booking::overdueConflicts();
+
         $openReportsCount = CarReport::open()->count();
         $openReports = CarReport::open()->with(['car', 'reporter'])->latest()->take(5)->get();
 
@@ -108,7 +94,8 @@ class DashboardController extends Controller
             'ongoingRentals',
             'chartLabels',
             'chartRevenue',
-            'fleetOccupancy'
+            'fleetOccupancy',
+            'scheduleConflicts'
         ));
     }
 }

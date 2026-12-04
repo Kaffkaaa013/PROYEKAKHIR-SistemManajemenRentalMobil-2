@@ -47,7 +47,7 @@ class CarController extends Controller
             'transmission' => ['required', 'in:manual,automatic'],
             'seats' => ['required', 'integer', 'min:2', 'max:20'],
             'price_per_day' => ['required', 'numeric', 'min:0', 'max:100000000'],
-            'denda_per_hari' => ['required', 'numeric', 'min:0', 'max:100000000'],
+            'denda_per_hari' => ['required', 'numeric', 'min:0', 'max:5000000'],
             'status' => ['required', 'in:available,unavailable,maintenance'],
             'description' => ['nullable', 'string', 'max:1000'],
             'stnk_number' => ['nullable', 'string', 'max:50'],
@@ -103,7 +103,7 @@ class CarController extends Controller
             'transmission' => ['required', 'in:manual,automatic'],
             'seats' => ['required', 'integer', 'min:2', 'max:20'],
             'price_per_day' => ['required', 'numeric', 'min:0', 'max:100000000'],
-            'denda_per_hari' => ['required', 'numeric', 'min:0', 'max:100000000'],
+            'denda_per_hari' => ['required', 'numeric', 'min:0', 'max:5000000'],
             'status' => ['required', 'in:available,unavailable,maintenance'],
             'description' => ['nullable', 'string', 'max:1000'],
             'stnk_number' => ['nullable', 'string', 'max:50'],
@@ -114,6 +114,17 @@ class CarController extends Controller
             'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'gallery.*' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ]);
+
+        // Proteksi: unit tidak boleh ditandai bermasalah/nonaktif saat sedang dipakai customer (ongoing/overdue)
+        // atau masih punya pesanan aktif mendatang (pending/confirmed).
+        if (in_array($validated['status'], Car::PROBLEM_STATUSES, true) && ! in_array($car->status, Car::PROBLEM_STATUSES, true)) {
+            if ($rejection = $car->problemStatusRejection()) {
+                return back()
+                    ->withInput()
+                    ->with('error', $rejection['message'])
+                    ->with('blocking_bookings', $rejection['bookings']);
+            }
+        }
 
         if ($request->hasFile('image')) {
             PublicStorageService::delete($car->image);

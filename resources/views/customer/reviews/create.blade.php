@@ -8,7 +8,7 @@
         <a href="{{ route('customer.rentals.show', $booking) }}" class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-400 hover:text-brand-300 transition-colors mb-3">
             <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Kembali ke Detail Booking
         </a>
-        <h1 class="font-display text-2xl font-semibold text-white tracking-tight">{{ $booking->car->brand }} {{ $booking->car->name }}</h1>
+        <h1 class=" font-display text-2xl font-semibold text-white tracking-tight">{{ $booking->car->brand }} {{ $booking->car->name }}</h1>
         <p class="mt-1 text-sm text-slate-400">Booking #{{ $booking->id }} · {{ $booking->start_date->format('d M Y') }} – {{ $booking->end_date->format('d M Y') }}</p>
     </div>
 
@@ -25,26 +25,11 @@
             @csrf
             <div>
                 <span class="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-3">Rating *</span>
-                <div class="inline-flex items-center gap-1.5" data-selected="{{ (int) old('rating', 0) }}">
-                    @for ($i = 1; $i <= 5; $i++)
-                        <label
-                            title="{{ $i }} bintang"
-                            style="color: {{ (int) old('rating') >= $i ? '#fbbf24' : '#334155' }};"
-                            onmouseenter="this.parentElement.querySelectorAll('label').forEach((el, idx) => el.style.color = idx < {{ $i }} ? '#fbbf24' : '#334155')"
-                            onmouseleave="const sel = Number(this.parentElement.dataset.selected || 0); this.parentElement.querySelectorAll('label').forEach((el, idx) => el.style.color = idx < sel ? '#fbbf24' : '#334155')"
-                            onclick="this.parentElement.dataset.selected = {{ $i }}"
-                            class="relative text-3xl leading-none cursor-pointer transition-transform duration-150 hover:scale-110 select-none"
-                        >
-                            <input
-                                type="radio"
-                                name="rating"
-                                value="{{ $i }}"
-                                {{ (int) old('rating') === $i ? 'checked' : '' }}
-                                @if ($i === 1) required @endif
-                                class="absolute inset-0 opacity-0 cursor-pointer"
-                            >
-                            &#9733;
-                        </label>
+                <div class="flex flex-row-reverse justify-start gap-1.5">
+                    @for ($i = 5; $i >= 1; $i--)
+                        <input type="radio" name="rating" id="rating{{ $i }}" value="{{ $i }}" class="peer sr-only" {{ (int) old('rating') === $i ? 'checked' : '' }} required>
+                        <label for="rating{{ $i }}" title="{{ $i }} bintang"
+                            class="text-3xl cursor-pointer text-slate-700 transition-colors peer-checked:text-amber-400 peer-hover:text-amber-300 hover:text-amber-300 select-none">&#9733;</label>
                     @endfor
                 </div>
             </div>

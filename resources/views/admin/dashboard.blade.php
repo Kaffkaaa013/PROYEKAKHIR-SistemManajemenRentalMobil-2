@@ -14,6 +14,8 @@
         </a>
     </div>
 
+    @include('partials.schedule-conflicts')
+
     {{-- Laporan mobil bermasalah --}}
     @if ($openReportsCount > 0)
         <div class="mb-6 rounded-xl border border-amber-400/20 bg-amber-400/[0.04]">

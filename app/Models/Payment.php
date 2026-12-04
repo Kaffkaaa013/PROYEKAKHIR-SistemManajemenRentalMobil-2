@@ -45,6 +45,14 @@ class Payment extends Model
     }
 
     /**
+     * Pembayaran tunai (dibayar langsung saat pengambilan unit, tanpa instruksi transfer / bukti bayar).
+     */
+    public function isCash(): bool
+    {
+        return in_array(strtolower(trim((string) $this->payment_method)), ['tunai', 'cash'], true);
+    }
+
+    /**
      * Associated booking.
      *
      * @return BelongsTo<Booking, $this>

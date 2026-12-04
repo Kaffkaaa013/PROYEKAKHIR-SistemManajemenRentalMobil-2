@@ -109,6 +109,7 @@ class RoleAndFeatureTest extends TestCase
         $customer = User::factory()->create(['role' => 'customer']);
         $car = $this->car();
         Setting::set('driver_fee_per_day', 150000);
+        \App\Models\Driver::create(['name' => 'Budi', 'phone' => '0811', 'license_number' => 'SIM-1', 'status' => 'available']);
 
         $this->actingAs($customer)->post(route('customer.rentals.store'), [
             'car_id' => $car->id,
@@ -204,7 +205,7 @@ class RoleAndFeatureTest extends TestCase
         $this->assertEmpty(Storage::disk('public')->allFiles());
     }
 
-    public function test_overdue_unpaid_booking_is_auto_cancelled_but_awaiting_verification_is_kept(): void
+    public function test_overdue_pending_booking_is_auto_cancelled_even_with_proof_but_verified_is_kept(): void
     {
         $customer = User::factory()->create(['role' => 'customer']);
         $car = $this->car();
@@ -219,10 +220,11 @@ class RoleAndFeatureTest extends TestCase
         $withProof = $this->booking($customer, $car2, ['payment_deadline' => now()->subMinute()]);
         Payment::create(['booking_id' => $withProof->id, 'amount' => 350000, 'payment_status' => 'pending', 'proof_image' => 'payments/x.jpg']);
 
-        $this->assertEquals(1, Booking::expireOverdue());
+        // Batas waktu (expired_at) lewat -> otomatis cancelled, termasuk yang bukti bayarnya belum diverifikasi admin.
+        $this->assertEquals(2, Booking::expireOverdue());
         $this->assertEquals('cancelled', $unpaid->fresh()->booking_status);
         $this->assertEquals('rejected', $unpaid->payment->fresh()->payment_status);
-        $this->assertEquals('pending', $withProof->fresh()->booking_status);
+        $this->assertEquals('cancelled', $withProof->fresh()->booking_status);
     }
 
     public function test_staff_can_process_return_with_damage_and_customer_pays_fine(): void

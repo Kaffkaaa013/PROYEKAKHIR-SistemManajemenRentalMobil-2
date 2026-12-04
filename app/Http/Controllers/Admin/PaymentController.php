@@ -58,6 +58,29 @@ class PaymentController extends Controller
             return back()->with('error', 'Ongkos antar booking ini belum dikonfirmasi Admin. Nominal pembayaran belum final.');
         }
 
+        // Tunai: admin hanya menyetujui pesanan. Status bayar tetap pending (unpaid) dan baru menjadi
+        // verified saat tombol "Terima Pembayaran Tunai & Serah Terima Unit" ditekan.
+        if ($payment->isCash()) {
+            if (! $payment->booking || $payment->booking->booking_status !== 'pending') {
+                return back()->with('error', 'Pesanan tunai ini sudah dikonfirmasi. Pembayaran tunai diterima saat serah terima unit.');
+            }
+
+            $payment->booking->update(['booking_status' => 'confirmed', 'expired_at' => null]);
+
+            if ($payment->booking->user) {
+                $payment->booking->user->notify(new BookingStatusNotification(
+                    'Pesanan Tunai Dikonfirmasi',
+                    "Pesanan #{$payment->booking->id} dikonfirmasi. Silakan bayar tunai saat pengambilan unit.",
+                    route('customer.rentals.show', $payment->booking),
+                    'success'
+                ));
+            }
+
+            \App\Models\AdminActivityLog::log('booking.cash_confirmed', $payment->booking, "Pesanan tunai #{$payment->booking_id} dikonfirmasi (bayar saat serah terima).");
+
+            return back()->with('success', 'Pesanan tunai dikonfirmasi. Status bayar tetap belum dibayar sampai tombol "Terima Pembayaran Tunai & Serah Terima Unit" ditekan.');
+        }
+
         DB::transaction(function () use ($payment): void {
             $payment->update([
                 'payment_status' => 'verified',
@@ -67,6 +90,7 @@ class PaymentController extends Controller
             if ($payment->booking && $payment->booking->booking_status === 'pending') {
                 $payment->booking->update([
                     'booking_status' => 'confirmed',
+                    'expired_at' => null,
                     'deposit_status' => $payment->booking->deposit_amount > 0 ? 'held' : 'unpaid',
                 ]);
             } elseif ($payment->booking && $payment->booking->deposit_amount > 0) {
@@ -97,13 +121,40 @@ class PaymentController extends Controller
             return back()->with('error', 'Pembayaran yang sudah terverifikasi tidak dapat ditolak.');
         }
 
+        // Tunai: tidak ada bukti yang bisa diunggah ulang, jadi penolakan = pesanan dibatalkan.
+        if ($payment->isCash()) {
+            DB::transaction(function () use ($payment): void {
+                $payment->update(['payment_status' => 'rejected']);
+
+                if ($payment->booking && $payment->booking->booking_status === 'pending') {
+                    $payment->booking->update([
+                        'booking_status' => 'cancelled',
+                        'cancelled_reason' => 'Pesanan tunai ditolak oleh admin.',
+                    ]);
+                }
+            });
+
+            if ($payment->booking?->user) {
+                $payment->booking->user->notify(new BookingStatusNotification(
+                    'Pesanan Tunai Ditolak',
+                    "Pesanan #{$payment->booking->id} ditolak/dibatalkan oleh admin.",
+                    route('customer.rentals.show', $payment->booking),
+                    'warning'
+                ));
+            }
+
+            \App\Models\AdminActivityLog::log('payment.rejected', $payment, "Pesanan tunai #{$payment->booking_id} ditolak dan dibatalkan.");
+
+            return back()->with('success', 'Pesanan tunai ditolak dan dibatalkan.');
+        }
+
         DB::transaction(function () use ($payment): void {
             $payment->update(['payment_status' => 'rejected']);
 
             // Beri waktu baru agar customer sempat mengunggah ulang bukti yang benar.
             if ($payment->booking && $payment->booking->booking_status === 'pending') {
                 $payment->booking->update([
-                    'payment_deadline' => now()->addMinutes((int) \App\Models\Setting::get('payment_deadline_minutes')),
+                    'expired_at' => now()->addMinutes((int) \App\Models\Setting::get('payment_deadline_minutes')),
                 ]);
             }
         });

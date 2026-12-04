@@ -29,11 +29,14 @@
                 <select name="user_id" id="user_id" required class="{{ $inputCls }}">
                     <option value="">-- Pilih Customer --</option>
                     @foreach ($customers as $customer)
-                        <option value="{{ $customer->id }}" {{ old('user_id') == $customer->id ? 'selected' : '' }}>
-                            {{ $customer->name }} ({{ $customer->email }})
+                        @php $fine = (float) ($fineTotals[$customer->id] ?? 0); @endphp
+                        <option value="{{ $customer->id }}" data-fine="{{ $fine }}" {{ old('user_id') == $customer->id ? 'selected' : '' }}>
+                            {{ $customer->name }} ({{ $customer->email }}){{ $fine > 0 ? ' — denda Rp ' . number_format($fine, 0, ',', '.') : '' }}
                         </option>
                     @endforeach
                 </select>
+                @error('user_id') <p class="text-xs text-rose-400 mt-1">{{ $message }}</p> @enderror
+                <div id="fineNotice" class="hidden mt-2 p-3 rounded-xl text-xs font-semibold"></div>
             </div>
 
             <div>
@@ -74,6 +77,7 @@
                 <input type="checkbox" name="with_driver" value="1" {{ old('with_driver') ? 'checked' : '' }} class="accent-brand-500">
                 Dengan Sopir <span class="text-xs text-slate-500">(+Rp {{ number_format($driverFeePerDay, 0, ',', '.') }}/hari)</span>
             </label>
+            @error('with_driver') <p class="text-xs text-rose-400 -mt-3">{{ $message }}</p> @enderror
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
@@ -105,3 +109,27 @@
         </form>
     </div>
 @endsection
+
+@push('scripts')
+<script>
+    (function () {
+        const select = document.getElementById('user_id');
+        const box = document.getElementById('fineNotice');
+        const limit = {{ (float) $fineBlockThreshold }};
+        const rupiah = (n) => 'Rp ' + Math.round(n).toLocaleString('id-ID');
+        function render() {
+            const fine = parseFloat(select.selectedOptions[0]?.dataset.fine || 0);
+            if (!fine) { box.className = 'hidden'; return; }
+            if (fine > limit) {
+                box.className = 'mt-2 p-3 rounded-xl text-xs font-semibold bg-rose-500/15 border border-rose-500/40 text-rose-200';
+                box.textContent = 'Customer menunggak denda ' + rupiah(fine) + ' (> ' + rupiah(limit) + '). Pemesanan akan DIBLOKIR sampai denda dilunasi.';
+            } else {
+                box.className = 'mt-2 p-3 rounded-xl text-xs font-semibold bg-amber-400/15 border border-amber-400/40 text-amber-200';
+                box.textContent = 'Peringatan: customer masih menunggak denda ' + rupiah(fine) + '.';
+            }
+        }
+        select.addEventListener('change', render);
+        render();
+    })();
+</script>
+@endpush

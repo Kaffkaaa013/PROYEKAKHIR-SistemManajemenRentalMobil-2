@@ -9,6 +9,8 @@
         <p class="mt-1 text-sm text-slate-400">Antrean kerja operasional · {{ now()->translatedFormat('d F Y') }}</p>
     </div>
 
+    @include('partials.schedule-conflicts')
+
     <div class="mb-6 grid grid-cols-2 lg:grid-cols-4 rounded-xl border border-white/[0.06] bg-ink-850 divide-x divide-white/[0.06]">
         @php
             $stats = [

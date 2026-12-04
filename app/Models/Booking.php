@@ -3,10 +3,13 @@
 namespace App\Models;
 
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 class Booking extends Model
 {
@@ -18,6 +21,12 @@ class Booking extends Model
      * @var string
      */
     protected $table = 'bookings';
+
+    /**
+     * Mobil yang telat dikembalikan (ongoing melewati end_date) tetap dianggap terkunci
+     * sampai sekian jam ke depan, sehingga booking baru tidak menabrak unit fisik yang belum kembali.
+     */
+    public const OVERDUE_HOLD_HOURS = 24;
 
     /**
      * The attributes that are mass assignable.
@@ -59,7 +68,8 @@ class Booking extends Model
         'cancel_request_note',
         'cancelled_reason',
         'booking_status',
-        'payment_deadline',
+        'expired_at',
+        'payment_deadline', // alias lama -> expired_at (lihat paymentDeadline())
         'notes',
         'terms_accepted_at',
     ];
@@ -80,7 +90,7 @@ class Booking extends Model
             'delivery_fee' => 'decimal:2',
             'total_price' => 'decimal:2',
             'deposit_amount' => 'decimal:2',
-            'payment_deadline' => 'datetime',
+            'expired_at' => 'datetime',
             'terms_accepted_at' => 'datetime',
             'late_fee_accepted_at' => 'datetime',
             'handover_acknowledged_at' => 'datetime',
@@ -202,15 +212,78 @@ class Booking extends Model
     }
 
     /**
-     * Scope jadwal aktif: mengecualikan booking cancelled/completed dan pending yang sudah kedaluwarsa.
+     * Alias kompatibilitas: `payment_deadline` kini disimpan di kolom `expired_at`.
+     */
+    protected function paymentDeadline(): Attribute
+    {
+        return Attribute::make(
+            get: fn () => $this->expired_at,
+            set: fn ($value) => ['expired_at' => $value],
+        );
+    }
+
+    /**
+     * Booking ongoing yang melewati end_date dan belum dikembalikan.
+     */
+    public function isOverdue(): bool
+    {
+        return $this->booking_status === 'ongoing' && $this->end_date !== null && $this->end_date->lt(now());
+    }
+
+    public function getIsOverdueAttribute(): bool
+    {
+        return $this->isOverdue();
+    }
+
+    /**
+     * Status untuk ditampilkan: `overdue` adalah turunan dari ongoing yang telat (bukan nilai di database).
+     */
+    public function getDisplayStatusAttribute(): string
+    {
+        return $this->isOverdue() ? 'overdue' : (string) $this->booking_status;
+    }
+
+    public function scopeOverdue($query)
+    {
+        return $query->where('booking_status', 'ongoing')->where('end_date', '<', now());
+    }
+
+    /**
+     * Scope jadwal aktif: mengecualikan booking cancelled/completed dan pending yang sudah melewati expired_at.
+     * Dengan begitu pesanan pending yang kedaluwarsa otomatis melepas kunci jadwal mobil dan sopir,
+     * walau cron belum sempat membatalkannya.
      */
     public function scopeActiveSchedule($query)
     {
         return $query->whereIn('booking_status', ['pending', 'confirmed', 'ongoing'])
             ->where(function ($pendingQ) {
                 $pendingQ->where('booking_status', '!=', 'pending')
-                    ->orWhereNull('payment_deadline')
-                    ->orWhere('payment_deadline', '>', now());
+                    ->orWhereNull('expired_at')
+                    ->orWhere('expired_at', '>', now());
+            });
+    }
+
+    /**
+     * Booking yang rentang waktunya bertabrakan dengan [$start, $end):
+     * (ExistingStart < NewEnd) AND (ExistingEnd > NewStart).
+     * Booking ongoing yang sudah telat (overdue) dianggap masih menahan unit/sopir
+     * sampai OVERDUE_HOLD_HOURS ke depan karena fisiknya belum kembali.
+     */
+    public function scopeOverlapping($query, \DateTimeInterface $start, \DateTimeInterface $end)
+    {
+        $start = Carbon::instance($start);
+        $end = Carbon::instance($end);
+        $holdUntil = now()->addHours(self::OVERDUE_HOLD_HOURS);
+
+        return $query->where('start_date', '<', $end)
+            ->where(function ($q) use ($start, $holdUntil) {
+                $q->where('end_date', '>', $start);
+
+                if ($holdUntil->gt($start)) {
+                    $q->orWhere(function ($overdue) {
+                        $overdue->where('booking_status', 'ongoing')->where('end_date', '<=', now());
+                    });
+                }
             });
     }
 
@@ -231,9 +304,105 @@ class Booking extends Model
             ->where('car_id', $carId)
             ->activeSchedule()
             ->when($ignoreBookingId, fn ($q) => $q->where('id', '!=', $ignoreBookingId))
-            ->where('start_date', '<', $end)
-            ->where('end_date', '>', $start)
+            ->overlapping($start, $end)
             ->exists();
+    }
+
+    /**
+     * Apakah sopir sudah dijadwalkan pada booking aktif lain di rentang waktu tersebut?
+     */
+    public static function driverHasConflict(int $driverId, string|\DateTimeInterface $startDate, string|\DateTimeInterface $endDate, ?int $ignoreBookingId = null): bool
+    {
+        return static::query()
+            ->where('driver_id', $driverId)
+            ->activeSchedule()
+            ->when($ignoreBookingId, fn ($q) => $q->where('id', '!=', $ignoreBookingId))
+            ->overlapping(Carbon::parse($startDate), Carbon::parse($endDate))
+            ->exists();
+    }
+
+    /**
+     * Pilih sopir aktif yang kosong pada rentang waktu sewa.
+     *
+     * @return array{0: ?Driver, 1: ?string} [sopir, pesan error]
+     */
+    public static function pickAvailableDriver(string|\DateTimeInterface $startDate, string|\DateTimeInterface $endDate, ?int $ignoreBookingId = null, bool $lock = false, ?int $preferDriverId = null): array
+    {
+        $query = Driver::active()->orderBy('id');
+
+        if ($lock) {
+            $query->lockForUpdate();
+        }
+
+        $drivers = $query->get();
+
+        if ($drivers->isEmpty()) {
+            return [null, 'Layanan dengan sopir belum tersedia karena belum ada data sopir yang aktif. Pilih layanan Lepas Kunci atau hubungi admin.'];
+        }
+
+        if ($preferDriverId) {
+            $drivers = $drivers->sortBy(fn (Driver $d) => $d->id === $preferDriverId ? 0 : 1)->values();
+        }
+
+        $free = $drivers->first(fn (Driver $d) => ! static::driverHasConflict($d->id, $startDate, $endDate, $ignoreBookingId));
+
+        if (! $free) {
+            return [null, 'Semua sopir sudah terjadwal pada rentang waktu tersebut. Pilih waktu lain atau gunakan layanan Lepas Kunci.'];
+        }
+
+        return [$free, null];
+    }
+
+    /**
+     * Mobil lain yang benar-benar kosong pada jadwal booking ini (kandidat Unit Pengganti / Reassign Car).
+     * Mobil sejenis (kategori sama) ditampilkan lebih dulu.
+     *
+     * @return Collection<int, Car>
+     */
+    public function replacementCars(): Collection
+    {
+        return Car::query()
+            ->with('category')
+            ->where('status', 'available')
+            ->where('id', '!=', $this->car_id)
+            ->orderBy('brand')
+            ->orderBy('name')
+            ->get()
+            ->filter(fn (Car $car) => ! static::hasDateConflict($car->id, $this->start_date, $this->end_date, $this->id))
+            ->sortBy(fn (Car $car) => $car->category_id === $this->car?->category_id ? 0 : 1)
+            ->values();
+    }
+
+    /**
+     * Konflik estafet: Penyewa A telat mengembalikan (overdue) sementara Penyewa B sudah menunggu
+     * (pending/confirmed) pada mobil yang sama pada rentang keterlambatan atau besoknya.
+     *
+     * @return Collection<int, array{overdue: Booking, next: Collection<int, Booking>}>
+     */
+    public static function overdueConflicts(): Collection
+    {
+        $holdUntil = now()->addHours(self::OVERDUE_HOLD_HOURS);
+
+        return static::query()
+            ->with(['user', 'car'])
+            ->overdue()
+            ->get()
+            ->map(function (Booking $overdue) use ($holdUntil): array {
+                $next = static::query()
+                    ->with(['user', 'car'])
+                    ->where('car_id', $overdue->car_id)
+                    ->where('id', '!=', $overdue->id)
+                    ->activeSchedule()
+                    ->whereIn('booking_status', ['pending', 'confirmed'])
+                    ->where('start_date', '<', $holdUntil)
+                    ->where('end_date', '>', now())
+                    ->orderBy('start_date')
+                    ->get();
+
+                return ['overdue' => $overdue, 'next' => $next];
+            })
+            ->filter(fn (array $row) => $row['next']->isNotEmpty())
+            ->values();
     }
 
     /**
@@ -245,9 +414,50 @@ class Booking extends Model
     }
 
     /**
-     * Hitung denda keterlambatan di server: selisih hari (dibulatkan ke atas per 24 jam)
-     * antara batas kembali dan waktu pengembalian aktual x tarif denda per hari mobil.
-     * Tarif yang disetujui customer saat memesan dipakai lebih dulu; jika tidak ada, tarif mobil saat ini.
+     * Posisi pembayaran untuk ditampilkan ke customer/admin:
+     * none | awaiting_fee | verified | cash_awaiting_admin | cash_pay_at_pickup | rejected | awaiting_verification | unpaid
+     */
+    public function paymentStage(): string
+    {
+        $payment = $this->payment;
+
+        if (! $payment) {
+            return 'none';
+        }
+
+        if ($payment->payment_status === 'verified') {
+            return 'verified';
+        }
+
+        if ($this->isAwaitingDeliveryFee()) {
+            return 'awaiting_fee';
+        }
+
+        if ($payment->isCash()) {
+            return $this->booking_status === 'pending' ? 'cash_awaiting_admin' : 'cash_pay_at_pickup';
+        }
+
+        if ($payment->payment_status === 'rejected') {
+            return 'rejected';
+        }
+
+        return $payment->proof_image ? 'awaiting_verification' : 'unpaid';
+    }
+
+    /**
+     * Invoice final boleh dilihat setelah pembayaran terverifikasi atau sewa selesai (completed).
+     */
+    public function canViewInvoice(): bool
+    {
+        return $this->booking_status === 'completed'
+            || $this->payment?->payment_status === 'verified';
+    }
+
+    /**
+     * Hitung denda keterlambatan di server: selisih waktu (dibulatkan ke atas per 24 jam, dihitung dalam detik
+     * agar tidak ada pembulatan semu dari pecahan menit) antara batas kembali dan waktu pengembalian aktual
+     * dikalikan tarif denda per hari. Tarif yang disetujui customer saat memesan dipakai lebih dulu;
+     * jika tidak ada, tarif mobil saat ini.
      *
      * @return array{late_days:int, late_fee:float, rate:float}
      */
@@ -258,43 +468,33 @@ class Booking extends Model
             $rate = $this->car ? $this->car->lateFeePerDay() : (float) Setting::get('late_fee_per_day');
         }
 
-        if (! $actualReturn->gt($this->end_date)) {
+        $lateSeconds = $actualReturn->getTimestamp() - $this->end_date->getTimestamp();
+
+        if ($lateSeconds <= 0) {
             return ['late_days' => 0, 'late_fee' => 0.0, 'rate' => $rate];
         }
 
-        $lateMinutes = $this->end_date->diffInMinutes($actualReturn, true);
-        $lateDays = max(1, (int) ceil($lateMinutes / 1440));
+        $lateDays = max(1, (int) ceil($lateSeconds / 86400));
 
         return ['late_days' => $lateDays, 'late_fee' => $lateDays * $rate, 'rate' => $rate];
     }
 
     /**
-     * Apakah tenggat pembayaran sudah lewat dan booking belum punya pembayaran yang layak diproses?
-     * Booking yang bukti bayarnya sedang menunggu verifikasi petugas tidak dibatalkan otomatis.
+     * Apakah batas waktu (expired_at) sudah lewat dan booking pending belum dibayar/dikonfirmasi?
+     * Booking dengan ongkos antar yang menunggu Admin tidak pernah kedaluwarsa (expired_at belum berjalan).
      */
     public function isPaymentExpired(): bool
     {
-        if ($this->booking_status !== 'pending' || $this->isAwaitingDeliveryFee() || ! $this->payment_deadline || $this->payment_deadline->isFuture()) {
+        if ($this->booking_status !== 'pending' || $this->isAwaitingDeliveryFee() || ! $this->expired_at || $this->expired_at->isFuture()) {
             return false;
         }
 
-        $payment = $this->payment;
-
-        if (! $payment) {
-            return true;
-        }
-
-        if ($payment->payment_status === 'verified') {
-            return false;
-        }
-
-        // bukti sudah diunggah & belum ditolak -> biarkan petugas memverifikasi
-        return ! ($payment->payment_status === 'pending' && $payment->proof_image);
+        return $this->payment?->payment_status !== 'verified';
     }
 
     /**
-     * Batalkan otomatis semua booking pending yang melewati tenggat bayar.
-     * Dipanggil oleh scheduler (bookings:expire) dan secara "lazy" di halaman terkait.
+     * Batalkan otomatis semua booking pending yang melewati expired_at, sehingga kunci jadwal
+     * mobil & sopir terlepas. Dipanggil oleh scheduler (bookings:expire), endpoint cron, dan secara "lazy" di halaman terkait.
      *
      * @return int jumlah booking yang dibatalkan
      */
@@ -303,23 +503,52 @@ class Booking extends Model
         $count = 0;
 
         static::query()
-            ->with('payment')
             ->where('booking_status', 'pending')
-            ->whereNotNull('payment_deadline')
-            ->where('payment_deadline', '<', now())
+            ->whereNotNull('expired_at')
+            ->where('expired_at', '<', now())
             ->get()
-            ->each(function (Booking $booking) use (&$count): void {
-                if (! $booking->isPaymentExpired()) {
+            ->each(function (Booking $candidate) use (&$count): void {
+                $expiredBooking = DB::transaction(function () use ($candidate): ?Booking {
+                    $booking = static::whereKey($candidate->id)->lockForUpdate()->first();
+
+                    if (! $booking || $booking->booking_status !== 'pending') {
+                        return null;
+                    }
+
+                    $booking->load('payment');
+
+                    if (! $booking->isPaymentExpired()) {
+                        return null;
+                    }
+
+                    $booking->update([
+                        'booking_status' => 'cancelled',
+                        'cancelled_reason' => 'Dibatalkan otomatis: melewati batas waktu konfirmasi/pembayaran.',
+                    ]);
+
+                    if ($booking->payment && $booking->payment->payment_status !== 'verified') {
+                        $booking->payment->update(['payment_status' => 'rejected']);
+                    }
+
+                    return $booking;
+                });
+
+                if (! $expiredBooking) {
                     return;
                 }
 
-                $booking->update(['booking_status' => 'cancelled']);
-
-                if ($booking->payment && $booking->payment->payment_status !== 'verified') {
-                    $booking->payment->update(['payment_status' => 'rejected']);
-                }
-
                 $count++;
+
+                try {
+                    $expiredBooking->user?->notify(new \App\Notifications\BookingStatusNotification(
+                        'Booking Dibatalkan Otomatis',
+                        "Booking #{$expiredBooking->id} dibatalkan otomatis karena melewati batas waktu pembayaran/konfirmasi.",
+                        route('customer.rentals.show', $expiredBooking),
+                        'warning'
+                    ));
+                } catch (\Throwable) {
+                    // Notifikasi bersifat pelengkap; kegagalan tidak boleh menggagalkan auto-cancel.
+                }
             });
 
         return $count;

@@ -312,27 +312,17 @@
                             {{ $booking->payment->payment_status }}
                         </span>
                     </div>
-                    @if ($booking->payment->payment_method === 'Tunai')
-                        <div class="mt-3 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-400">
-                            <p class="font-bold">Pembayaran Selesai</p>
-                            <p class="mt-0.5 text-[11px] opacity-90">
-                                {{ $booking->booking_status === 'pending'
-                                    ? 'Menunggu konfirmasi Admin. Uang akan tercatat ke laporan saat masa sewa berjalan (Ongoing).'
-                                    : 'Pembayaran tunai telah dikonfirmasi.' }}
-                            </p>
-                        </div>
-                    @endif
-                    @if ($booking->payment->payment_status === 'verified')
+                    @if ($booking->canViewInvoice())
                         <div class="pt-2">
                             <a href="{{ route('customer.rentals.invoice', $booking) }}" target="_blank"
                                class="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-500 transition-colors">
-                                <i data-lucide="file-down" class="w-3.5 h-3.5"></i>Invoice
+                                <i data-lucide="file-down" class="w-3.5 h-3.5"></i>{{ $booking->booking_status === 'completed' ? 'Invoice Final' : 'Invoice' }}
                             </a>
                         </div>
                     @endif
                 </div>
 
-                @if ($booking->payment->proof_image)
+                @if ($booking->payment->proof_image && ! $booking->payment->isCash())
                     <div class="mb-5">
                         <span class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2">Bukti Terunggah</span>
                         <a href="{{ \App\Services\PublicStorageService::url($booking->payment->proof_image) }}" target="_blank" class="block group">
@@ -346,44 +336,63 @@
                 <div class="mb-5 p-3.5 rounded-xl bg-amber-400/10 border border-amber-400/20 text-xs text-amber-200">
                     <strong>Menunggu konfirmasi ongkos antar.</strong> Pengantaran ke luar Jabodetabek ditetapkan oleh Admin. Anda akan diberi notifikasi dan dapat membayar setelah nominal final ditetapkan; tenggat bayar baru berjalan saat itu.
                 </div>
-            @endif
-
-            @if ($booking->booking_status === 'pending' && $booking->payment_deadline)
-                <div class="mb-5 p-3.5 rounded-xl bg-amber-400/10 border border-amber-400/20 text-xs text-amber-200">
-                    Bayar sebelum <strong>{{ $booking->payment_deadline->format('d M Y, H:i') }}</strong>
-                    ({{ $booking->payment_deadline->diffForHumans() }}). Setelah itu pesanan dibatalkan otomatis jika belum ada bukti pembayaran.
+            @elseif ($stage === 'cash_awaiting_admin')
+                <div class="mb-2 p-3.5 rounded-xl bg-amber-400/10 border border-amber-400/20 text-xs text-amber-200 space-y-1">
+                    <p class="font-bold">Menunggu Konfirmasi Admin (Bayar Tunai saat Pengambilan Unit)</p>
+                    <p>Tidak perlu transfer atau mengunggah bukti. Siapkan uang tunai saat mengambil unit.
+                        @if ($booking->expired_at)
+                            Jika belum dikonfirmasi sebelum {{ $booking->expired_at->format('d M Y, H:i') }}, pesanan dibatalkan otomatis.
+                        @endif
+                    </p>
                 </div>
+            @elseif ($stage === 'cash_pay_at_pickup')
+                <div class="mb-2 p-3.5 rounded-xl bg-brand-500/10 border border-brand-500/20 text-xs text-brand-200">
+                    <p class="font-bold">Pesanan dikonfirmasi.</p>
+                    <p>Bayar tunai kepada petugas saat serah terima unit.</p>
+                </div>
+            @elseif ($stage === 'awaiting_verification')
+                <div class="mb-2 p-3.5 rounded-xl bg-amber-400/10 border border-amber-400/20 text-xs text-amber-200">
+                    <p class="font-bold">Menunggu Verifikasi Pembayaran oleh Admin</p>
+                    <p>Bukti pembayaran Anda sudah diterima. Tidak perlu mengunggah ulang.</p>
+                </div>
+            @elseif ($stage === 'verified' && $booking->booking_status !== 'cancelled')
+                <div class="mb-2 p-3.5 rounded-xl bg-emerald-400/10 border border-emerald-400/20 text-xs text-emerald-200">Pembayaran sudah terverifikasi.</div>
+            @elseif (in_array($stage, ['unpaid', 'rejected'], true) && $booking->booking_status === 'pending')
+                @if ($booking->expired_at)
+                    <div class="mb-5 p-3.5 rounded-xl bg-amber-400/10 border border-amber-400/20 text-xs text-amber-200">
+                        @if ($stage === 'rejected')<strong>Bukti sebelumnya ditolak.</strong> @endif
+                        Bayar sebelum <strong>{{ $booking->expired_at->format('d M Y, H:i') }}</strong>
+                        ({{ $booking->expired_at->diffForHumans() }}). Setelah itu pesanan dibatalkan otomatis.
+                    </div>
+                @endif
                 <div class="mb-5 p-3.5 rounded-xl bg-brand-500/10 border border-brand-500/20 text-xs text-slate-300 space-y-1.5">
                     <p class="font-bold text-brand-200 text-[10px] uppercase tracking-wider">Info Pembayaran</p>
                     <p class="whitespace-pre-line text-slate-300">{{ $bankInfo }}</p>
                     <img src="{{ $qrisUrl }}" alt="QRIS" class="mt-2 w-32 h-32 object-contain bg-white rounded-lg p-1.5">
                 </div>
-            @elseif ($booking->booking_status === 'cancelled' && $booking->payment_deadline && $booking->payment_deadline->isPast() && (! $booking->payment || $booking->payment->payment_status !== 'verified'))
-                <div class="mb-5 p-3.5 rounded-xl bg-rose-400/10 border border-rose-400/20 text-xs text-rose-200">
-                    Booking ini dibatalkan karena melewati tenggat pembayaran ({{ $booking->payment_deadline->format('d M Y, H:i') }}).
-                </div>
-            @endif
-
-            @if ($booking->booking_status === 'pending' && ! $booking->isAwaitingDeliveryFee() && $booking->payment?->payment_method !== 'Tunai' && (! $booking->payment || $booking->payment->payment_status !== 'verified'))
                 <form action="{{ route('customer.payments.store', $booking) }}" method="POST" enctype="multipart/form-data" class="space-y-3.5 pt-5 border-t border-white/[0.07]">
                     @csrf
                     <div>
                         <label for="payment_method" class="block text-xs font-bold text-slate-300 mb-1.5">Metode Pembayaran</label>
                         <select name="payment_method" id="payment_method" required class="w-full px-3 py-2.5 bg-ink-800 border border-white/10 rounded-xl text-xs text-slate-200 focus:border-brand-400 focus:outline-none">
-                            <option value="Transfer Bank">Transfer Bank</option>
-                            <option value="E-Wallet">E-Wallet</option>
-                            <option value="Tunai">Tunai</option>
+                            <option value="Transfer Bank" @selected($booking->payment?->payment_method === 'Transfer Bank')>Transfer Bank</option>
+                            <option value="E-Wallet" @selected($booking->payment?->payment_method === 'E-Wallet')>E-Wallet</option>
                         </select>
                     </div>
                     <div>
                         <label for="proof_image" class="block text-xs font-bold text-slate-300 mb-1.5">Upload Bukti Transfer *</label>
                         <input type="file" name="proof_image" id="proof_image" accept="image/*" required
                             class="w-full px-2.5 py-2.5 bg-ink-800 border border-white/10 rounded-xl text-xs text-slate-300 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-brand-600 file:text-white hover:file:bg-brand-500">
+                        @error('proof_image') <p class="text-xs text-rose-400 mt-1">{{ $message }}</p> @enderror
                     </div>
                     <button type="submit" class="w-full py-3 bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold rounded-xl transition-colors cursor-pointer">
-                        {{ ($booking->payment && $booking->payment->proof_image) ? 'Unggah Ulang Bukti' : 'Kirim Bukti Pembayaran' }}
+                        {{ $stage === 'rejected' ? 'Unggah Ulang Bukti' : 'Kirim Bukti Pembayaran' }}
                     </button>
                 </form>
+            @elseif ($booking->booking_status === 'cancelled' && $booking->cancelled_reason && str_contains($booking->cancelled_reason, 'otomatis'))
+                <div class="mb-5 p-3.5 rounded-xl bg-rose-400/10 border border-rose-400/20 text-xs text-rose-200">
+                    Booking ini dibatalkan otomatis karena melewati batas waktu pembayaran/konfirmasi.
+                </div>
             @endif
         </div>
     </div>

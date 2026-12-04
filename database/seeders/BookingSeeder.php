@@ -35,7 +35,7 @@ class BookingSeeder extends Seeder
         $driver2 = Driver::where('license_number', 'SIM-A-8821002')->first();
         $driver3 = Driver::where('license_number', 'SIM-B1-8821003')->first();
 
-        $depositAmount = (float) Setting::get('deposit_amount', 300000);
+        $depositAmount = (float) Setting::get('deposit_amount');
         $deliveryFee = (float) Setting::get('delivery_fee', 50000);
         $driverFeePerDay = (float) Setting::get('driver_fee_per_day', 150000);
 

@@ -105,6 +105,47 @@ class User extends Authenticatable
     }
 
     /**
+     * Total tunggakan denda di atas nilai ini memblokir pemesanan baru.
+     */
+    public const FINE_BLOCK_THRESHOLD = 500000;
+
+    /**
+     * Total denda berstatus `unpaid` milik customer (sisa tagihan setelah dikurangi yang sudah menutup deposit).
+     */
+    public function unpaidFineTotal(): float
+    {
+        return (float) CarReturn::query()
+            ->whereHas('booking', fn ($q) => $q->where('user_id', $this->id))
+            ->where('fine_status', 'unpaid')
+            ->get(['id', 'booking_id', 'total_fine', 'fine_amount_due'])
+            ->sum(fn (CarReturn $r) => (float) ((float) $r->fine_amount_due > 0 ? $r->fine_amount_due : $r->total_fine));
+    }
+
+    /**
+     * Total denda `unpaid` per customer (user_id => total), hanya yang > 0. Satu query untuk banyak customer.
+     *
+     * @return \Illuminate\Support\Collection<int, float>
+     */
+    public static function unpaidFineTotalsByUser(): \Illuminate\Support\Collection
+    {
+        return CarReturn::query()
+            ->with('booking:id,user_id')
+            ->where('fine_status', 'unpaid')
+            ->get(['id', 'booking_id', 'total_fine', 'fine_amount_due'])
+            ->groupBy(fn (CarReturn $r) => $r->booking?->user_id)
+            ->map(fn ($rows) => (float) $rows->sum(fn (CarReturn $r) => (float) ((float) $r->fine_amount_due > 0 ? $r->fine_amount_due : $r->total_fine)))
+            ->filter(fn (float $total) => $total > 0);
+    }
+
+    /**
+     * Tunggakan denda melebihi batas -> tidak boleh membuat pesanan baru.
+     */
+    public function isBlockedByFines(?float $total = null): bool
+    {
+        return ($total ?? $this->unpaidFineTotal()) > self::FINE_BLOCK_THRESHOLD;
+    }
+
+    /**
      * Bookings made by this user.
      *
      * @return HasMany<Booking, $this>

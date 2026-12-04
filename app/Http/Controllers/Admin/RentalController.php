@@ -61,7 +61,11 @@ class RentalController extends Controller
 
         $driverFeePerDay = (float) Setting::get('driver_fee_per_day');
 
-        return view('admin.rentals.create', compact('customers', 'cars', 'selectedCarId', 'driverFeePerDay'));
+        // Tunggakan denda per customer (user_id => total unpaid) untuk peringatan / pemblokiran di form.
+        $fineTotals = User::unpaidFineTotalsByUser();
+        $fineBlockThreshold = User::FINE_BLOCK_THRESHOLD;
+
+        return view('admin.rentals.create', compact('customers', 'cars', 'selectedCarId', 'driverFeePerDay', 'fineTotals', 'fineBlockThreshold'));
     }
 
     /**
@@ -71,7 +75,7 @@ class RentalController extends Controller
     {
         $validated = $request->validate([
             'user_id' => ['required', Rule::exists('users', 'id')->where('role', User::ROLE_CUSTOMER)],
-            'car_id' => ['required', 'exists:cars,id'],
+            'car_id' => ['required', Rule::exists('cars', 'id')->whereNull('deleted_at')],
             'borrower_name' => ['required', 'string', 'max:100'],
             'borrower_phone' => ['required', 'string', 'max:20'],
             'start_date' => ['required', 'date', 'after_or_equal:today'],
@@ -86,11 +90,24 @@ class RentalController extends Controller
             'end_date.after' => 'Waktu kembali harus setelah waktu pinjam.',
         ]);
 
+        // Blokir pemesanan baru jika tunggakan denda customer > batas.
+        $customer = User::findOrFail($validated['user_id']);
+        $fineTotal = $customer->unpaidFineTotal();
+
+        if ($customer->isBlockedByFines($fineTotal)) {
+            return back()->withInput()->withErrors([
+                'user_id' => 'Customer ini masih menunggak denda Rp ' . number_format($fineTotal, 0, ',', '.')
+                    . ' (batas Rp ' . number_format(User::FINE_BLOCK_THRESHOLD, 0, ',', '.') . '). Pemesanan baru diblokir sampai denda dilunasi.',
+            ]);
+        }
+
         $withDriver = $request->boolean('with_driver');
-        $isVerified = $validated['payment_status'] === 'verified';
+        $isCash = $validated['payment_method'] === 'Tunai';
+        // Tunai: status bayar tetap pending (unpaid) sampai tombol "Terima Pembayaran Tunai & Serah Terima Unit" ditekan.
+        $isVerified = ! $isCash && $validated['payment_status'] === 'verified';
         $depositAmount = (float) Setting::get('deposit_amount');
 
-        $result = DB::transaction(function () use ($validated, $withDriver, $isVerified, $depositAmount) {
+        $result = DB::transaction(function () use ($validated, $withDriver, $isVerified, $isCash, $depositAmount) {
             // Kunci baris mobil agar pengecekan jadwal & penyimpanan tidak bisa balapan (anti double-booking).
             $car = Car::whereKey($validated['car_id'])->lockForUpdate()->first();
 
@@ -102,11 +119,27 @@ class RentalController extends Controller
                 return ['error' => ['start_date' => 'Jadwal mobil bertabrakan dengan booking lain.']];
             }
 
+            $driverId = null;
+            if ($withDriver) {
+                [$driver, $driverError] = Booking::pickAvailableDriver($validated['start_date'], $validated['end_date'], null, true);
+
+                if (! $driver) {
+                    return ['error' => ['with_driver' => $driverError]];
+                }
+
+                $driverId = $driver->id;
+            }
+
             $pricing = Booking::calculatePricing($car, $validated['start_date'], $validated['end_date'], $withDriver);
+
+            // Verified / Tunai (disetujui admin) = confirmed; sisanya pending dengan batas waktu auto-cancel.
+            $confirmed = $isVerified || $isCash;
+            $expiredAt = $confirmed ? null : now()->addMinutes((int) Setting::get('payment_deadline_minutes'));
 
             $booking = Booking::create([
                 'user_id' => $validated['user_id'],
                 'car_id' => $car->id,
+                'driver_id' => $driverId,
                 'borrower_name' => $validated['borrower_name'],
                 'borrower_phone' => $validated['borrower_phone'],
                 'start_date' => $validated['start_date'],
@@ -122,8 +155,8 @@ class RentalController extends Controller
                 'denda_per_hari' => $car->lateFeePerDay(),
                 'deposit_amount' => $depositAmount,
                 'deposit_status' => $isVerified && $depositAmount > 0 ? 'held' : 'unpaid',
-                'booking_status' => $isVerified ? 'confirmed' : 'pending',
-                'payment_deadline' => ($isVerified || $validated['payment_method'] === 'Tunai') ? null : now()->addMinutes((int) Setting::get('payment_deadline_minutes')),
+                'booking_status' => $confirmed ? 'confirmed' : 'pending',
+                'expired_at' => $expiredAt,
                 'notes' => $validated['notes'] ?? null,
             ]);
 
@@ -131,7 +164,7 @@ class RentalController extends Controller
                 'booking_id' => $booking->id,
                 'payment_method' => $validated['payment_method'],
                 'amount' => $pricing['total'] + $depositAmount,
-                'payment_status' => $validated['payment_status'],
+                'payment_status' => $isVerified ? 'verified' : 'pending',
                 'paid_at' => $isVerified ? now() : null,
             ]);
 
@@ -144,7 +177,14 @@ class RentalController extends Controller
 
         $booking = $result['booking'];
 
-        return redirect()->route('admin.rentals.show', $booking)->with('success', 'Booking berhasil dibuat.');
+        $redirect = redirect()->route('admin.rentals.show', $booking)->with('success', 'Booking berhasil dibuat.');
+
+        // Tunggakan denda yang masih di bawah batas: peringatan kuning (tidak memblokir).
+        if ($fineTotal > 0) {
+            $redirect->with('warning', 'Perhatian: customer ini masih memiliki tunggakan denda Rp ' . number_format($fineTotal, 0, ',', '.') . '. Ingatkan untuk segera melunasi.');
+        }
+
+        return $redirect;
     }
 
     /**
@@ -152,9 +192,31 @@ class RentalController extends Controller
      */
     public function show(Booking $booking): View
     {
-        $booking->load(['user', 'car.category', 'payment', 'carReturn']);
+        $booking->load(['user', 'car.category', 'payment', 'carReturn', 'driver']);
 
-        return view('admin.rentals.show', compact('booking'));
+        $canReassign = in_array($booking->booking_status, ['pending', 'confirmed'], true);
+
+        // Unit pengganti: hanya mobil lain yang benar-benar kosong pada jadwal booking ini.
+        $replacementCars = $canReassign ? $booking->replacementCars() : collect();
+
+        // Penyewa sebelumnya yang telat (overdue) pada mobil yang sama dan masih menahan unit ini.
+        $blockingOverdue = null;
+        if ($canReassign) {
+            $blockingOverdue = Booking::query()
+                ->with('user')
+                ->overdue()
+                ->where('car_id', $booking->car_id)
+                ->where('id', '!=', $booking->id)
+                ->first();
+
+            if ($blockingOverdue && $booking->start_date->gte(now()->addHours(Booking::OVERDUE_HOLD_HOURS))) {
+                $blockingOverdue = null;
+            }
+        }
+
+        $drivers = Driver::active()->orderBy('name')->get();
+
+        return view('admin.rentals.show', compact('booking', 'replacementCars', 'blockingOverdue', 'drivers'));
     }
 
     /**
@@ -182,6 +244,7 @@ class RentalController extends Controller
 
     /**
      * Serah terima mobil ke customer (Confirmed -> Ongoing).
+     * Untuk booking Tunai, aksi ini sekaligus menerima pembayaran tunai (status bayar -> verified).
      */
     public function handover(Request $request, Booking $booking): RedirectResponse
     {
@@ -191,6 +254,19 @@ class RentalController extends Controller
 
         if ($reason = $this->handoverBlockedReason($booking)) {
             return back()->with('error', $reason);
+        }
+
+        $booking->loadMissing('payment');
+        $payment = $booking->payment;
+        $isCashPending = $payment && $payment->isCash() && $payment->payment_status !== 'verified';
+
+        if ($payment && ! $isCashPending && $payment->payment_status !== 'verified') {
+            return back()->with('error', 'Pembayaran belum terverifikasi. Verifikasi pembayaran terlebih dahulu sebelum serah terima.');
+        }
+
+        // Booking dengan sopir: pakai sopir yang sudah dijadwalkan saat pemesanan bila admin tidak memilih lain.
+        if ($booking->with_driver && ! $request->filled('driver_id') && $booking->driver_id) {
+            $request->merge(['driver_id' => $booking->driver_id]);
         }
 
         $validated = $request->validate([
@@ -213,13 +289,8 @@ class RentalController extends Controller
                 return back()->with('error', "Driver {$driver->name} berstatus inactive dan tidak dapat ditugaskan.");
             }
 
-            $hasConflict = Booking::where('driver_id', $driverId)
-                ->where('id', '!=', $booking->id)
-                ->where('booking_status', 'ongoing')
-                ->exists();
-
-            if ($driver && ($driver->status === 'on_duty' || $hasConflict) && $hasConflict) {
-                return back()->with('error', "Driver {$driver->name} sedang bertugas pada booking lain yang aktif.");
+            if (Booking::driverHasConflict($driverId, $booking->start_date, $booking->end_date, $booking->id)) {
+                return back()->with('error', "Driver {$driver?->name} sudah terjadwal pada booking lain di rentang waktu sewa ini.");
             }
         }
 
@@ -227,25 +298,28 @@ class RentalController extends Controller
             ? PublicStorageService::store($request->file('handover_photo'), 'handovers')
             : $booking->handover_photo;
 
-        DB::transaction(function () use ($booking, $driverId, $handoverPhoto, $validated): void {
-            $booking->update([
+        DB::transaction(function () use ($booking, $driverId, $handoverPhoto, $validated, $isCashPending, $payment): void {
+            $update = [
                 'booking_status' => 'ongoing',
                 'driver_id' => $driverId,
                 'handover_photo' => $handoverPhoto,
                 'odometer_start' => $validated['odometer_start'],
                 'fuel_level_start' => $validated['fuel_level_start'],
-            ]);
+            ];
 
-            if ($booking->payment && $booking->payment->payment_method === 'Tunai' && $booking->payment->payment_status === 'pending') {
-                $booking->payment->update([
+            if ($isCashPending) {
+                // Uang tunai diterima saat serah terima: status bayar baru berubah menjadi verified di sini.
+                $payment->update([
                     'payment_status' => 'verified',
-                    'paid_at' => $booking->payment->paid_at ?? now(),
+                    'paid_at' => now(),
                 ]);
 
-                if ($booking->deposit_amount > 0 && $booking->deposit_status === 'unpaid') {
-                    $booking->update(['deposit_status' => 'held']);
+                if ((float) $booking->deposit_amount > 0) {
+                    $update['deposit_status'] = 'held';
                 }
             }
+
+            $booking->update($update);
 
             if ($driverId) {
                 Driver::where('id', $driverId)->update(['status' => 'on_duty']);
@@ -263,16 +337,18 @@ class RentalController extends Controller
         });
 
         if ($booking->user) {
-            try {
-                $booking->user->notify(new \App\Notifications\BookingStatusNotification(
-                    'Mobil Diserahkan (Ongoing)',
-                    "Mobil untuk booking #{$booking->id} telah diserahkan. Selamat berkendara!",
-                    route('customer.rentals.show', $booking),
-                    'info'
-                ));
-            } catch (\Throwable $e) {
-                report($e);
-            }
+            $booking->user->notify(new \App\Notifications\BookingStatusNotification(
+                'Mobil Diserahkan (Ongoing)',
+                "Mobil untuk booking #{$booking->id} telah diserahkan. Selamat berkendara!",
+                route('customer.rentals.show', $booking),
+                'info'
+            ));
+        }
+
+        if ($isCashPending) {
+            \App\Models\AdminActivityLog::log('payment.cash_received', $payment, "Pembayaran tunai booking #{$booking->id} diterima saat serah terima unit.");
+
+            return back()->with('success', 'Pembayaran tunai diterima dan mobil berhasil diserahkan. Status sewa kini Ongoing.');
         }
 
         return back()->with('success', 'Mobil berhasil diserahkan. Status sewa kini Ongoing.');
@@ -288,7 +364,7 @@ class RentalController extends Controller
         }
 
         $validated = $request->validate([
-            'actual_return_date' => ['required', 'date', 'after_or_equal:' . $booking->start_date->toDateTimeString()],
+            'actual_return_date' => ['required', 'date', 'after_or_equal:' . $booking->start_date->toDateTimeString(), 'before_or_equal:' . now()->addMinutes(5)->toDateTimeString()],
             'condition_description' => ['required', 'string', 'max:1000'],
             'denda_kerusakan' => ['nullable', 'numeric', 'min:0', 'max:1000000000'],
             'catatan_kerusakan' => ['nullable', Rule::requiredIf(fn () => (float) $request->input('denda_kerusakan') > 0), 'string', 'max:1000'],
@@ -299,6 +375,7 @@ class RentalController extends Controller
         ], [
             'actual_return_date.required' => 'Tanggal pengembalian aktual wajib diisi.',
             'actual_return_date.after_or_equal' => 'Tanggal pengembalian tidak boleh lebih awal dari tanggal pengambilan.',
+            'actual_return_date.before_or_equal' => 'Tanggal pengembalian aktual tidak boleh di masa depan. Isi dengan waktu mobil benar-benar dikembalikan.',
             'condition_description.required' => 'Deskripsi kondisi mobil wajib diisi.',
             'catatan_kerusakan.required' => 'Keterangan kerusakan wajib diisi jika ada denda kerusakan.',
             'odometer_end.required' => 'Odometer akhir wajib diisi.',
@@ -359,32 +436,28 @@ class RentalController extends Controller
         });
 
         if ($booking->user) {
-            try {
-                $parts = ["Pengembalian mobil untuk booking #{$booking->id} telah selesai."];
-                if ($totalFine > 0) {
-                    $parts[] = 'Denda: Rp ' . number_format($totalFine, 0, ',', '.') . '.';
-                }
-                if ($depositRefunded > 0) {
-                    $parts[] = 'Deposit direfund: Rp ' . number_format($depositRefunded, 0, ',', '.') . '.';
-                }
+            $parts = ["Pengembalian mobil untuk booking #{$booking->id} telah selesai."];
+            if ($totalFine > 0) {
+                $parts[] = 'Denda: Rp ' . number_format($totalFine, 0, ',', '.') . '.';
+            }
+            if ($depositRefunded > 0) {
+                $parts[] = 'Deposit direfund: Rp ' . number_format($depositRefunded, 0, ',', '.') . '.';
+            }
 
+            $booking->user->notify(new \App\Notifications\BookingStatusNotification(
+                'Pengembalian Selesai',
+                implode(' ', $parts),
+                route('customer.rentals.show', $booking),
+                $totalFine > 0 ? 'warning' : 'success'
+            ));
+
+            if ($fineAmountDue > 0) {
                 $booking->user->notify(new \App\Notifications\BookingStatusNotification(
-                    'Pengembalian Selesai',
-                    implode(' ', $parts),
-                    route('customer.rentals.show', $booking),
-                    $totalFine > 0 ? 'warning' : 'success'
+                    'Denda Diterbitkan',
+                    'Sisa tagihan denda sebesar Rp ' . number_format($fineAmountDue, 0, ',', '.') . " untuk booking #{$booking->id} telah diterbitkan. Silakan lakukan pelunasan.",
+                    route('customer.fines.index'),
+                    'warning'
                 ));
-
-                if ($fineAmountDue > 0) {
-                    $booking->user->notify(new \App\Notifications\BookingStatusNotification(
-                        'Denda Diterbitkan',
-                        'Sisa tagihan denda sebesar Rp ' . number_format($fineAmountDue, 0, ',', '.') . " untuk booking #{$booking->id} telah diterbitkan. Silakan lakukan pelunasan.",
-                        route('customer.fines.index'),
-                        'warning'
-                    ));
-                }
-            } catch (\Throwable $e) {
-                report($e);
             }
         }
 
@@ -414,6 +487,15 @@ class RentalController extends Controller
             return back()->with('error', 'Ongkos antar belum dikonfirmasi. Input ongkos antar terlebih dahulu.');
         }
 
+        $booking->loadMissing('payment');
+        $payment = $booking->payment;
+        $isCash = $payment?->isCash() ?? false;
+
+        // Tunai: pembayaran baru diterima saat serah terima unit.
+        if ($target === 'ongoing' && $isCash && $payment->payment_status !== 'verified') {
+            return back()->with('error', 'Booking tunai harus diserahkan lewat tombol "Terima Pembayaran Tunai & Serah Terima Unit".');
+        }
+
         if ($target === 'ongoing' && ($reason = $this->handoverBlockedReason($booking))) {
             return back()->with('error', $reason);
         }
@@ -422,11 +504,14 @@ class RentalController extends Controller
             return back()->with('error', 'Booking dengan sopir harus diserahkan lewat form Serah Terima agar sopir dipilih.');
         }
 
-        DB::transaction(function () use ($booking, $target): void {
-            $booking->update(['booking_status' => $target]);
+        DB::transaction(function () use ($booking, $target, $isCash): void {
+            $booking->update([
+                'booking_status' => $target,
+                // Konfirmasi menghentikan hitung mundur auto-cancel.
+                'expired_at' => $target === 'confirmed' ? null : $booking->expired_at,
+            ]);
 
-            $isCash = $booking->payment?->payment_method === 'Tunai';
-
+            // Tunai: status bayar tetap unpaid (pending) sampai uang diterima saat serah terima.
             if ($target === 'confirmed' && ! $isCash && $booking->payment && $booking->payment->payment_status === 'pending') {
                 $booking->payment->update([
                     'payment_status' => 'verified',
@@ -435,17 +520,6 @@ class RentalController extends Controller
             }
 
             if ($target === 'ongoing') {
-                if ($isCash && $booking->payment && $booking->payment->payment_status === 'pending') {
-                    $booking->payment->update([
-                        'payment_status' => 'verified',
-                        'paid_at' => $booking->payment->paid_at ?? now(),
-                    ]);
-
-                    if ($booking->deposit_amount > 0 && $booking->deposit_status === 'unpaid') {
-                        $booking->update(['deposit_status' => 'held']);
-                    }
-                }
-
                 CarReturn::updateOrCreate(
                     ['booking_id' => $booking->id],
                     [
@@ -459,16 +533,12 @@ class RentalController extends Controller
         });
 
         if ($target === 'cancelled' && $booking->user) {
-            try {
-                $booking->user->notify(new \App\Notifications\BookingStatusNotification(
-                    'Booking Dibatalkan',
-                    "Booking #{$booking->id} dibatalkan oleh admin.",
-                    route('customer.rentals.show', $booking),
-                    'warning'
-                ));
-            } catch (\Throwable $e) {
-                report($e);
-            }
+            $booking->user->notify(new \App\Notifications\BookingStatusNotification(
+                'Booking Dibatalkan',
+                "Booking #{$booking->id} dibatalkan oleh admin.",
+                route('customer.rentals.show', $booking),
+                'warning'
+            ));
         }
 
         return back()->with('success', 'Status booking berhasil diperbarui menjadi ' . ucfirst($target) . '.');
@@ -495,9 +565,8 @@ class RentalController extends Controller
         }
 
         $newFee = (float) $validated['delivery_fee'];
-        $isCash = $booking->payment?->payment_method === 'Tunai';
 
-        DB::transaction(function () use ($booking, $newFee, $isCash): void {
+        DB::transaction(function () use ($booking, $newFee): void {
             $baseTotal = (float) $booking->total_price - (float) $booking->delivery_fee;
             $newTotal = $baseTotal + $newFee;
 
@@ -505,30 +574,22 @@ class RentalController extends Controller
                 'delivery_fee' => $newFee,
                 'delivery_fee_status' => 'confirmed',
                 'total_price' => $newTotal,
-                'payment_deadline' => $isCash ? null : now()->addMinutes((int) Setting::get('payment_deadline_minutes')),
+                'payment_deadline' => now()->addMinutes((int) Setting::get('payment_deadline_minutes')),
             ]);
 
             $booking->payment?->update(['amount' => $newTotal + (float) $booking->deposit_amount]);
         });
 
-        try {
-            $deadlineNote = $isCash
-                ? 'Silakan siapkan pembayaran tunai saat serah terima.'
-                : 'Silakan selesaikan pembayaran sebelum ' . $booking->fresh()->payment_deadline->format('d M Y H:i') . '.';
-
-            $booking->user?->notify(new \App\Notifications\BookingStatusNotification(
-                'Ongkos Antar Dikonfirmasi',
-                'Ongkos antar booking #' . $booking->id . ' ditetapkan Rp ' . number_format($newFee, 0, ',', '.') . '. ' . $deadlineNote,
-                route('customer.rentals.show', $booking),
-                'info'
-            ));
-        } catch (\Throwable $e) {
-            report($e);
-        }
+        $booking->user?->notify(new \App\Notifications\BookingStatusNotification(
+            'Ongkos Antar Dikonfirmasi',
+            'Ongkos antar booking #' . $booking->id . ' ditetapkan Rp ' . number_format($newFee, 0, ',', '.') . '. Silakan selesaikan pembayaran sebelum ' . $booking->fresh()->payment_deadline->format('d M Y H:i') . '.',
+            route('customer.rentals.show', $booking),
+            'info'
+        ));
 
         \App\Models\AdminActivityLog::log('booking.delivery_fee_set', $booking, "Ongkos antar booking #{$booking->id} ditetapkan Rp " . number_format($newFee, 0, ',', '.') . '.');
 
-        return back()->with('success', 'Ongkos antar ditetapkan. Customer kini dapat melanjutkan proses sewa.');
+        return back()->with('success', 'Ongkos antar ditetapkan. Customer kini dapat melakukan pembayaran.');
     }
 
     /**
@@ -576,20 +637,16 @@ class RentalController extends Controller
         });
 
         if ($booking->user) {
-            try {
-                $message = $wasOngoing
-                    ? "Permintaan pembatalan untuk booking #{$booking->id} telah dikonfirmasi (status: cancelled, uang booking tidak kembali)."
-                    : "Booking #{$booking->id} dibatalkan oleh admin.";
+            $message = $wasOngoing
+                ? "Permintaan pembatalan untuk booking #{$booking->id} telah dikonfirmasi (status: cancelled, uang booking tidak kembali)."
+                : "Booking #{$booking->id} dibatalkan oleh admin.";
 
-                $booking->user->notify(new \App\Notifications\BookingStatusNotification(
-                    'Booking Dibatalkan',
-                    $message,
-                    route('customer.rentals.show', $booking),
-                    'warning'
-                ));
-            } catch (\Throwable $e) {
-                report($e);
-            }
+            $booking->user->notify(new \App\Notifications\BookingStatusNotification(
+                'Booking Dibatalkan',
+                $message,
+                route('customer.rentals.show', $booking),
+                'warning'
+            ));
         }
 
         \App\Models\AdminActivityLog::log('booking.cancelled', $booking, "Booking #{$booking->id} dibatalkan oleh admin/petugas.");
@@ -627,6 +684,21 @@ class RentalController extends Controller
             return back()->with('error', 'Jadwal baru bentrok dengan booking lain untuk mobil ini.');
         }
 
+        $newDriverId = $booking->driver_id;
+        if ($booking->with_driver) {
+            $driverBusy = $booking->driver_id && Booking::driverHasConflict($booking->driver_id, $newStart, $newEnd, $booking->id);
+
+            if (! $booking->driver_id || $driverBusy) {
+                [$altDriver, $driverError] = Booking::pickAvailableDriver($newStart, $newEnd, $booking->id);
+
+                if (! $altDriver) {
+                    return back()->with('error', 'Jadwal baru bentrok dengan jadwal sopir. ' . $driverError);
+                }
+
+                $newDriverId = $altDriver->id;
+            }
+        }
+
         $pricing = Booking::calculatePricing(
             $booking->car,
             $newStart->toDateTimeString(),
@@ -640,7 +712,7 @@ class RentalController extends Controller
             return back()->with('error', 'Pembayaran sudah diverifikasi, tidak dapat reschedule jika total biaya berubah.');
         }
 
-        DB::transaction(function () use ($booking, $newStart, $newEnd, $pricing, $newTotalPrice): void {
+        DB::transaction(function () use ($booking, $newStart, $newEnd, $pricing, $newTotalPrice, $newDriverId): void {
             $noteAppend = '[RESCHEDULE ' . now()->format('d/m/Y H:i') . '] Jadwal diubah ke ' . $newStart->format('d M Y H:i') . ' - ' . $newEnd->format('d M Y H:i') . '.';
             $updatedNotes = trim(($booking->notes ? $booking->notes . "\n" : '') . $noteAppend);
 
@@ -648,6 +720,7 @@ class RentalController extends Controller
                 'start_date' => $newStart,
                 'end_date' => $newEnd,
                 'total_days' => $pricing['days'],
+                'driver_id' => $newDriverId,
                 'driver_fee' => $pricing['driver_fee'],
                 'total_price' => $newTotalPrice,
                 'notes' => $updatedNotes,
@@ -660,19 +733,83 @@ class RentalController extends Controller
             }
         });
 
-        try {
-            $booking->user?->notify(new \App\Notifications\BookingStatusNotification(
-                'Jadwal Booking Diubah',
-                "Jadwal booking #{$booking->id} diubah menjadi {$newStart->format('d M Y H:i')} s/d {$newEnd->format('d M Y H:i')}.",
-                route('customer.rentals.show', $booking),
-                'info'
-            ));
-        } catch (\Throwable $e) {
-            report($e);
-        }
+        $booking->user?->notify(new \App\Notifications\BookingStatusNotification(
+            'Jadwal Booking Diubah',
+            "Jadwal booking #{$booking->id} diubah menjadi {$newStart->format('d M Y H:i')} s/d {$newEnd->format('d M Y H:i')}.",
+            route('customer.rentals.show', $booking),
+            'info'
+        ));
 
         \App\Models\AdminActivityLog::log('booking.rescheduled', $booking, "Booking #{$booking->id} dijadwalkan ulang ke {$newStart->format('d/m/Y H:i')} - {$newEnd->format('d/m/Y H:i')}.");
 
         return back()->with('success', 'Jadwal booking berhasil diubah.');
+    }
+
+    /**
+     * Ganti Unit Pengganti (Reassign Car): pindahkan booking pending/confirmed ke mobil lain yang benar-benar kosong
+     * pada jadwal booking tersebut (mis. karena unit lama masih dipakai penyewa sebelumnya yang telat / overdue,
+     * atau unit lama akan dimasukkan ke maintenance). Harga & tarif denda yang sudah disepakati customer tidak diubah.
+     */
+    public function reassignCar(Request $request, Booking $booking): RedirectResponse
+    {
+        $validated = $request->validate([
+            'car_id' => ['required', Rule::exists('cars', 'id')->whereNull('deleted_at')],
+        ], [
+            'car_id.required' => 'Pilih mobil pengganti terlebih dahulu.',
+        ]);
+
+        $result = DB::transaction(function () use ($booking, $validated) {
+            $locked = Booking::whereKey($booking->id)->lockForUpdate()->first();
+
+            if (! $locked || ! in_array($locked->booking_status, ['pending', 'confirmed'], true)) {
+                return ['error' => 'Unit pengganti hanya dapat dipilih untuk booking berstatus Pending atau Confirmed.'];
+            }
+
+            $oldCar = Car::withTrashed()->find($locked->car_id);
+            $newCar = Car::whereKey($validated['car_id'])->lockForUpdate()->first();
+
+            if (! $newCar || $newCar->status !== 'available') {
+                return ['error' => 'Mobil pengganti sedang tidak tersedia.'];
+            }
+
+            if ($newCar->id === $locked->car_id) {
+                return ['error' => 'Pilih mobil yang berbeda dari unit saat ini.'];
+            }
+
+            if (Booking::hasDateConflict($newCar->id, $locked->start_date, $locked->end_date, $locked->id)) {
+                return ['error' => 'Mobil pengganti ternyata sudah terpakai pada jadwal tersebut. Pilih unit lain.'];
+            }
+
+            $oldName = $oldCar ? trim($oldCar->brand . ' ' . $oldCar->name) . ' (' . $oldCar->plate_number . ')' : 'unit sebelumnya';
+            $newName = trim($newCar->brand . ' ' . $newCar->name) . ' (' . $newCar->plate_number . ')';
+
+            $note = '[UNIT PENGGANTI ' . now()->format('d/m/Y H:i') . '] ' . $oldName . ' diganti ke ' . $newName . '.';
+
+            $locked->update([
+                'car_id' => $newCar->id,
+                'notes' => trim(($locked->notes ? $locked->notes . "\n" : '') . $note),
+            ]);
+
+            return ['booking' => $locked, 'old' => $oldName, 'new' => $newName];
+        });
+
+        if (isset($result['error'])) {
+            return back()->with('error', $result['error']);
+        }
+
+        /** @var Booking $updated */
+        $updated = $result['booking'];
+
+        $updated->loadMissing('user');
+        $updated->user?->notify(new \App\Notifications\BookingStatusNotification(
+            'Unit Mobil Diganti',
+            "Unit untuk booking #{$updated->id} diganti dari {$result['old']} ke {$result['new']} dengan jadwal dan harga yang sama.",
+            route('customer.rentals.show', $updated),
+            'info'
+        ));
+
+        \App\Models\AdminActivityLog::log('booking.car_reassigned', $updated, "Booking #{$updated->id}: {$result['old']} diganti ke {$result['new']}.");
+
+        return back()->with('success', "Unit berhasil diganti ke {$result['new']}.");
     }
 }

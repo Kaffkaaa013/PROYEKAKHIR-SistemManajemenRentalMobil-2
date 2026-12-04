@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Invoice #{{ str_pad((string) $booking->id, 5, '0', STR_PAD_LEFT) }} - RentalMobil</title>
+    <title>Invoice {{ $booking->display_invoice_number }} - RentCar</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
         @media print {
@@ -28,8 +28,13 @@
                 <p class="text-xs text-slate-500">Telp: (021) 555-0199 | info@rentalmobil.id</p>
             </div>
             <div class="text-right">
-                <span class="inline-block rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold uppercase text-emerald-700">LUNAS / VERIFIED</span>
-                <p class="mt-2 text-sm font-bold text-slate-900">INVOICE #{{ $booking->display_invoice_number }}</p>
+                @php
+                    $paid = $booking->payment?->payment_status === 'verified';
+                    $ret = $booking->carReturn;
+                    $outstanding = $ret && $ret->fine_status === 'unpaid';
+                @endphp
+                <span class="inline-block rounded-full {{ $paid ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700' }} px-3 py-1 text-xs font-bold uppercase">{{ $paid ? 'LUNAS / VERIFIED' : 'BELUM LUNAS' }}</span>
+                <p class="mt-2 text-sm font-bold text-slate-900">INVOICE {{ $booking->display_invoice_number }}</p>
                 <p class="text-xs text-slate-500">Tanggal Cetak: {{ now()->format('d M Y H:i') }}</p>
             </div>
         </div>
@@ -79,18 +84,46 @@
                     <td class="py-3 text-right">Rp {{ number_format($booking->delivery_fee, 0, ',', '.') }}</td>
                 </tr>
                 @endif
-                @if($booking->deposit_amount > 0)
+                @if($booking->deposit_amount > 0 && $booking->payment?->payment_status === 'verified')
                 <tr>
                     <td class="py-3">Deposit / Jaminan ({{ strtoupper($booking->deposit_status) }})</td>
                     <td class="py-3 text-right">1x</td>
                     <td class="py-3 text-right">Rp {{ number_format($booking->deposit_amount, 0, ',', '.') }}</td>
                 </tr>
                 @endif
+                @if($ret && (float) $ret->late_fee > 0)
+                <tr>
+                    <td class="py-3">Denda Keterlambatan</td>
+                    <td class="py-3 text-right">{{ $ret->late_days }} hari</td>
+                    <td class="py-3 text-right">Rp {{ number_format($ret->late_fee, 0, ',', '.') }}</td>
+                </tr>
+                @endif
+                @if($ret && (float) $ret->denda_kerusakan > 0)
+                <tr>
+                    <td class="py-3">Denda Kerusakan{{ $ret->catatan_kerusakan ? ' (' . $ret->catatan_kerusakan . ')' : '' }}</td>
+                    <td class="py-3 text-right">1x</td>
+                    <td class="py-3 text-right">Rp {{ number_format($ret->denda_kerusakan, 0, ',', '.') }}</td>
+                </tr>
+                @endif
             </tbody>
             <tfoot>
+                @php
+                    $rentalTotal = (float) $booking->total_price + ($booking->payment?->payment_status === 'verified' ? (float) $booking->deposit_amount : 0);
+                    $fineTotal = $ret ? (float) $ret->total_fine : 0;
+                @endphp
                 <tr class="border-t-2 border-slate-200 font-bold text-slate-900">
-                    <td class="py-4" colspan="2">Total Pembayaran ({{ $booking->payment->payment_method }})</td>
-                    <td class="py-4 text-right text-lg text-blue-600">Rp {{ number_format($booking->payment->amount, 0, ',', '.') }}</td>
+                    <td class="py-3" colspan="2">Total Sewa ({{ $booking->payment->payment_method ?? '-' }})</td>
+                    <td class="py-3 text-right">Rp {{ number_format($rentalTotal, 0, ',', '.') }}</td>
+                </tr>
+                @if($fineTotal > 0)
+                <tr class="font-bold text-slate-900">
+                    <td class="py-3" colspan="2">Total Denda ({{ ['unpaid' => 'Belum Dibayar', 'waiting' => 'Menunggu Verifikasi', 'paid' => 'Lunas', 'none' => '-'][$ret->fine_status] ?? $ret->fine_status }})</td>
+                    <td class="py-3 text-right">Rp {{ number_format($fineTotal, 0, ',', '.') }}</td>
+                </tr>
+                @endif
+                <tr class="border-t border-slate-200 font-bold text-slate-900">
+                    <td class="py-4" colspan="2">Total Keseluruhan</td>
+                    <td class="py-4 text-right text-lg text-blue-600">Rp {{ number_format($rentalTotal + $fineTotal, 0, ',', '.') }}</td>
                 </tr>
             </tfoot>
         </table>

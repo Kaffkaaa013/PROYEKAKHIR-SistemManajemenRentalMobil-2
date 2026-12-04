@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Collection;
 
 class Car extends Model
 {
@@ -187,6 +188,86 @@ class Car extends Model
     public function reviews(): HasMany
     {
         return $this->hasMany(Review::class);
+    }
+
+    /**
+     * Status yang menandakan unit tidak boleh disewakan (bermasalah / servis / nonaktif).
+     */
+    public const PROBLEM_STATUSES = ['maintenance', 'unavailable'];
+
+    /**
+     * Penghalang untuk menandai mobil sebagai bermasalah (maintenance/unavailable):
+     *  - holding : booking ongoing/overdue (unit sedang di tangan customer)
+     *  - upcoming: booking pending/confirmed yang belum selesai (harus dipindah ke unit lain atau dibatalkan dulu)
+     *
+     * @return array{holding: Collection<int, Booking>, upcoming: Collection<int, Booking>}
+     */
+    public function problemStatusBlockers(): array
+    {
+        $holding = $this->bookings()
+            ->with('user')
+            ->where('booking_status', 'ongoing')
+            ->orderBy('start_date')
+            ->get();
+
+        $upcoming = $this->bookings()
+            ->with('user')
+            ->activeSchedule()
+            ->whereIn('booking_status', ['pending', 'confirmed'])
+            ->where('end_date', '>', now())
+            ->orderBy('start_date')
+            ->get();
+
+        return ['holding' => $holding, 'upcoming' => $upcoming];
+    }
+
+    /**
+     * Pesan penolakan + daftar pesanan terdampak jika mobil belum boleh ditandai bermasalah; null jika aman.
+     *
+     * @return array{message: string, bookings: list<array{id:int, label:string, url:string}>}|null
+     */
+    public function problemStatusRejection(): ?array
+    {
+        ['holding' => $holding, 'upcoming' => $upcoming] = $this->problemStatusBlockers();
+
+        if ($holding->isEmpty() && $upcoming->isEmpty()) {
+            return null;
+        }
+
+        $describe = function (Booking $b, string $tag): array {
+            $customer = $b->borrower_name ?: ($b->user->name ?? 'Customer');
+
+            return [
+                'id' => $b->id,
+                'label' => sprintf(
+                    '#%d [%s] %s: %s - %s',
+                    $b->id,
+                    $tag,
+                    $customer,
+                    $b->start_date->format('d M Y H:i'),
+                    $b->end_date->format('d M Y H:i')
+                ),
+                'url' => route('admin.rentals.show', $b),
+            ];
+        };
+
+        $items = [];
+        foreach ($holding as $b) {
+            $items[] = $describe($b, $b->isOverdue() ? 'OVERDUE - sedang di tangan customer' : 'ONGOING - sedang di tangan customer');
+        }
+        foreach ($upcoming as $b) {
+            $items[] = $describe($b, strtoupper($b->booking_status));
+        }
+
+        $message = $holding->isNotEmpty()
+            ? 'Mobil tidak dapat ditandai bermasalah karena sedang dipakai customer (ongoing/overdue). Tunggu mobil dikembalikan terlebih dahulu.'
+            : 'Mobil tidak dapat ditandai bermasalah karena masih punya pesanan aktif mendatang. Pindahkan pesanan ke mobil lain (Ganti Unit Pengganti) atau batalkan terlebih dahulu.';
+
+        if ($holding->isNotEmpty() && $upcoming->isNotEmpty()) {
+            $message .= ' Selain itu masih ada pesanan mendatang yang harus dipindahkan/dibatalkan.';
+        }
+
+        return ['message' => $message, 'bookings' => $items];
     }
 
     /**

@@ -56,6 +56,7 @@ class CarReturn extends Model
             'late_fee' => 'decimal:2',
             'denda_kerusakan' => 'decimal:2',
             'total_fine' => 'decimal:2',
+            'fine_amount_due' => 'decimal:2',
             'fine_paid_at' => 'datetime',
         ];
     }

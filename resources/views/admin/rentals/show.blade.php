@@ -20,7 +20,7 @@
                     @if ($booking->with_driver)
                         <select name="driver_id" required title="Wajib pilih sopir untuk booking dengan sopir" class="rounded-xl bg-ink-800 border border-white/10 px-3 py-2 text-xs font-medium text-slate-200 focus:border-brand-400 focus:outline-none">
                             <option value="">-- Pilih Sopir (Wajib) --</option>
-                            @foreach (\App\Models\Driver::where('status', '!=', 'inactive')->orderBy('name')->get() as $drv)
+                            @foreach ($drivers as $drv)
                                 <option value="{{ $drv->id }}" @selected($booking->driver_id === $drv->id)>
                                     {{ $drv->name }} ({{ $drv->status }})
                                 </option>
@@ -38,7 +38,7 @@
                     </select>
                     <input type="file" name="handover_photo" required accept="image/*" title="Foto Serah Terima (Wajib)" class="text-xs text-slate-400 file:mr-2 file:rounded-lg file:border-0 file:bg-indigo-600 file:px-2.5 file:py-1.5 file:text-xs file:font-semibold file:text-white hover:file:bg-indigo-500">
                     <button type="submit" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold rounded-xl transition-colors cursor-pointer">
-                        Serahkan Mobil
+                        {{ ($booking->payment && $booking->payment->isCash() && $booking->payment->payment_status !== 'verified') ? 'Terima Pembayaran Tunai & Serah Terima Unit' : 'Serahkan Mobil' }}
                     </button>
                 </form>
             @endif
@@ -68,6 +68,9 @@
                             'completed' => ['completed', 'bg-emerald-400/10 text-emerald-300 border-emerald-400/20'],
                             'cancelled' => ['cancelled', 'bg-rose-400/10 text-rose-300 border-rose-400/20'],
                         ][$booking->booking_status] ?? [$booking->booking_status, 'bg-white/5 text-slate-400 border-white/10'];
+                        if ($booking->is_overdue) {
+                            $statusBadge = ['overdue', 'bg-rose-500/15 text-rose-300 border-rose-400/40'];
+                        }
                     @endphp
                     <span class="text-[10px] font-bold uppercase tracking-wider px-3 py-1 rounded-full border {{ $statusBadge[1] }}">{{ $statusBadge[0] }}</span>
                 </div>
@@ -114,6 +117,9 @@
                     <div>
                         <span class="text-slate-500 block text-[10px] font-bold uppercase tracking-wider mb-0.5">Layanan</span>
                         <span class="font-semibold text-slate-200">{{ $booking->with_driver ? 'Dengan Sopir (+Rp ' . number_format($booking->driver_fee, 0, ',', '.') . ')' : 'Lepas Kunci' }}</span>
+                        @if ($booking->with_driver && $booking->driver)
+                            <span class="block text-slate-400 mt-0.5">Sopir terjadwal: <strong class="text-slate-300">{{ $booking->driver->name }}</strong></span>
+                        @endif
                     </div>
                 </div>
                 <div class="pt-4 border-t border-white/[0.07] text-xs space-y-1.5">
@@ -153,10 +159,48 @@
                     <p class="text-[11px] text-amber-300">Ongkos antar luar Jabodetabek menunggu penetapan Admin sebelum customer dapat membayar.</p>
                 @endif
 
-                @if ($booking->payment_deadline && $booking->booking_status === 'pending')
-                    <p class="text-[11px] text-amber-300">Tenggat bayar: {{ $booking->payment_deadline->format('d M Y, H:i') }}</p>
+                @if ($booking->expired_at && $booking->booking_status === 'pending')
+                    <p class="text-[11px] text-amber-300">Batas auto-cancel: {{ $booking->expired_at->format('d M Y, H:i') }}</p>
+                @endif
+
+                @if ($booking->payment && $booking->payment->isCash() && $booking->payment->payment_status !== 'verified' && in_array($booking->booking_status, ['pending', 'confirmed'], true))
+                    <p class="text-[11px] text-brand-300">Pembayaran Tunai: status bayar tetap belum dibayar sampai tombol "Terima Pembayaran Tunai &amp; Serah Terima Unit" ditekan.</p>
+                @endif
+
+                @if ($booking->is_overdue)
+                    <p class="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-200"><strong>OVERDUE</strong> — melewati batas kembali {{ $booking->end_date->format('d M Y H:i') }}. Unit tetap terkunci sampai dikembalikan.</p>
                 @endif
             </div>
+
+            {{-- Unit Pengganti (Reassign Car) --}}
+            @if (in_array($booking->booking_status, ['pending', 'confirmed'], true))
+                <div id="reassign-car" class="rounded-2xl border {{ $blockingOverdue ? 'border-rose-500/40 bg-rose-500/[0.05]' : 'border-white/[0.07] bg-ink-850' }} p-6">
+                    <h2 class="text-xs font-bold text-white uppercase tracking-[0.18em] mb-2">Ganti Unit Pengganti</h2>
+                    @if ($blockingOverdue)
+                        <p class="mb-3 text-xs text-rose-200">
+                            Unit ini masih dibawa penyewa sebelumnya (<a class="underline" href="{{ route('admin.rentals.show', $blockingOverdue) }}">#{{ $blockingOverdue->id }} {{ $blockingOverdue->borrower_name ?? $blockingOverdue->user->name }}</a>)
+                            yang terlambat mengembalikan. Pindahkan pesanan ini ke unit lain agar tidak terbengkalai.
+                        </p>
+                    @else
+                        <p class="mb-3 text-xs text-slate-400">Pindahkan pesanan ke mobil lain. Hanya mobil yang kosong pada jadwal pesanan ini yang ditampilkan; harga dan tarif denda tetap.</p>
+                    @endif
+                    @if ($replacementCars->isEmpty())
+                        <p class="text-xs text-amber-300">Tidak ada mobil lain yang kosong pada jadwal ini.</p>
+                    @else
+                        <form action="{{ route('admin.rentals.reassign-car', $booking) }}" method="POST" class="flex flex-wrap items-end gap-3" onsubmit="return confirm('Ganti unit untuk pesanan ini?')">
+                            @csrf
+                            <select name="car_id" required class="rounded-xl bg-ink-800 border border-white/10 px-3 py-2.5 text-xs text-slate-200 focus:border-brand-400 focus:outline-none">
+                                <option value="">-- Pilih unit pengganti --</option>
+                                @foreach ($replacementCars as $rc)
+                                    <option value="{{ $rc->id }}">{{ $rc->brand }} {{ $rc->name }} ({{ $rc->plate_number }}) · {{ $rc->category->name ?? '-' }} · Rp {{ number_format($rc->price_per_day, 0, ',', '.') }}/hari</option>
+                                @endforeach
+                            </select>
+                            <button type="submit" class="px-4 py-2.5 bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold rounded-xl transition-colors cursor-pointer">Ganti Unit</button>
+                        </form>
+                        @error('car_id') <p class="text-xs text-rose-400 mt-1">{{ $message }}</p> @enderror
+                    @endif
+                </div>
+            @endif
 
             {{-- Form Pengembalian --}}
             @if ($booking->booking_status === 'ongoing' && ($booking->carReturn?->return_status ?? 'pending') !== 'completed')
@@ -394,16 +438,18 @@
                         <a href="{{ \App\Services\PublicStorageService::url($booking->payment->proof_image) }}" target="_blank" class="block mb-4 group">
                             <img src="{{ \App\Services\PublicStorageService::url($booking->payment->proof_image) }}" alt="Bukti Bayar" class="w-full h-44 object-cover rounded-xl border border-white/[0.08] transition-opacity group-hover:opacity-90">
                         </a>
+                    @elseif ($booking->payment->isCash())
+                        <div class="p-4 rounded-xl bg-ink-800/60 border border-white/[0.06] text-center text-xs text-slate-400 mb-4">Pembayaran tunai — tidak ada bukti transfer. Uang diterima saat serah terima unit.</div>
                     @else
                         <div class="p-4 rounded-xl bg-ink-800/60 border border-white/[0.06] text-center text-xs text-slate-500 mb-4">Belum ada foto bukti transfer.</div>
                     @endif
 
-                    @if ($booking->payment->payment_status === 'pending')
+                    @if ($booking->payment->payment_status === 'pending' && $booking->booking_status === 'pending')
                         <div class="grid grid-cols-2 gap-2">
                             <form action="{{ route('admin.payments.verify', $booking->payment) }}" method="POST">
                                 @csrf
                                 <button type="submit" class="w-full py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-xl transition-colors cursor-pointer">
-                                    Verify
+                                    {{ $booking->payment->isCash() ? 'Setujui Pesanan' : 'Verify' }}
                                 </button>
                             </form>
                             <form action="{{ route('admin.payments.reject', $booking->payment) }}" method="POST">

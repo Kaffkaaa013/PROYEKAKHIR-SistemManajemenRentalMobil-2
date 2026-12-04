@@ -494,7 +494,8 @@ class RentalEnhancementsTest extends TestCase
         $this->assertSame(2, $booking->total_days);
         $this->assertEquals(800000, (float) $booking->total_price);
         $this->assertEquals(100000, (float) $booking->denda_per_hari);
-        $this->assertEquals(300000, (float) $booking->deposit_amount);
-        $this->assertEquals(800000 + 300000, (float) $booking->payment->amount);
+        // Tidak ada uang jaminan secara default.
+        $this->assertEquals(0, (float) $booking->deposit_amount);
+        $this->assertEquals(800000, (float) $booking->payment->amount);
     }
 }

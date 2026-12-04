@@ -15,8 +15,9 @@ class Setting extends Model
      */
     public const DEFAULTS = [
         'payment_deadline_minutes' => 60,
+        'verification_window_minutes' => 1440, // batas tunggu konfirmasi admin (tunai / bukti transfer sudah diunggah)
         'driver_fee_per_day' => 150000,
-        'deposit_amount' => 300000,
+        'deposit_amount' => 0,              // 0 = tidak ada uang jaminan (tidak ada fitur transaksi deposit)
         'delivery_fee' => 50000,            // lama, tidak dipakai lagi (diganti tarif zona)
         'outside_delivery_mode' => 'manual', // fixed = tarif tetap luar kota | manual = menunggu input Admin
         'outside_delivery_fee' => 250000,

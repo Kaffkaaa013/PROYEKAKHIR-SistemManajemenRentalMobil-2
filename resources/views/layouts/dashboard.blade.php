@@ -256,12 +256,37 @@
 
         @if (session('error'))
             <div id="flashError" class="bg-rose-600 text-white px-4 py-3 shadow-md">
-                <div class="max-w-7xl mx-auto flex items-center justify-between text-sm font-medium">
-                    <div class="flex items-center gap-2">
-                        <i data-lucide="alert-triangle" class="w-5 h-5 shrink-0"></i>
-                        <span>{{ session('error') }}</span>
+                <div class="max-w-7xl mx-auto flex items-start justify-between gap-3 text-sm font-medium">
+                    <div class="flex items-start gap-2">
+                        <i data-lucide="alert-triangle" class="w-5 h-5 shrink-0 mt-0.5"></i>
+                        <div>
+                            <span>{{ session('error') }}</span>
+                            @if (session('blocking_bookings'))
+                                <p class="mt-2 text-xs font-bold uppercase tracking-wider text-white/80">Pesanan terdampak:</p>
+                                <ul class="mt-1 list-disc pl-5 space-y-0.5 text-xs font-normal">
+                                    @foreach (session('blocking_bookings') as $item)
+                                        <li><a href="{{ $item['url'] }}" class="underline font-semibold hover:text-white">{{ $item['label'] }}</a></li>
+                                    @endforeach
+                                </ul>
+                                <p class="mt-1.5 text-xs font-normal text-white/80">Buka pesanan tersebut lalu gunakan <strong>Ganti Unit Pengganti</strong> atau batalkan pesanan sebelum menandai mobil bermasalah.</p>
+                            @endif
+                        </div>
                     </div>
-                    <button type="button" onclick="document.getElementById('flashError').remove()" class="text-white/80 hover:text-white">
+                    <button type="button" onclick="document.getElementById('flashError').remove()" class="text-white/80 hover:text-white shrink-0">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+        @endif
+
+        @if (session('warning'))
+            <div id="flashWarning" class="bg-amber-500 text-ink-950 px-4 py-3 shadow-md">
+                <div class="max-w-7xl mx-auto flex items-center justify-between text-sm font-semibold">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="alert-circle" class="w-5 h-5 shrink-0"></i>
+                        <span>{{ session('warning') }}</span>
+                    </div>
+                    <button type="button" onclick="document.getElementById('flashWarning').remove()" class="opacity-70 hover:opacity-100">
                         <i data-lucide="x" class="w-4 h-4"></i>
                     </button>
                 </div>
