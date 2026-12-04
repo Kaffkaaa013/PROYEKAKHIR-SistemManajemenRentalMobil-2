@@ -337,12 +337,16 @@ class RentalController extends Controller
         });
 
         if ($booking->user) {
-            $booking->user->notify(new \App\Notifications\BookingStatusNotification(
-                'Mobil Diserahkan (Ongoing)',
-                "Mobil untuk booking #{$booking->id} telah diserahkan. Selamat berkendara!",
-                route('customer.rentals.show', $booking),
-                'info'
-            ));
+            try {
+                $booking->user->notify(new \App\Notifications\BookingStatusNotification(
+                    'Mobil Diserahkan (Ongoing)',
+                    "Mobil untuk booking #{$booking->id} telah diserahkan. Selamat berkendara!",
+                    route('customer.rentals.show', $booking),
+                    'info'
+                ));
+            } catch (\Throwable $e) {
+                report($e);
+            }
         }
 
         if ($isCashPending) {
@@ -444,20 +448,24 @@ class RentalController extends Controller
                 $parts[] = 'Deposit direfund: Rp ' . number_format($depositRefunded, 0, ',', '.') . '.';
             }
 
-            $booking->user->notify(new \App\Notifications\BookingStatusNotification(
-                'Pengembalian Selesai',
-                implode(' ', $parts),
-                route('customer.rentals.show', $booking),
-                $totalFine > 0 ? 'warning' : 'success'
-            ));
-
-            if ($fineAmountDue > 0) {
+            try {
                 $booking->user->notify(new \App\Notifications\BookingStatusNotification(
-                    'Denda Diterbitkan',
-                    'Sisa tagihan denda sebesar Rp ' . number_format($fineAmountDue, 0, ',', '.') . " untuk booking #{$booking->id} telah diterbitkan. Silakan lakukan pelunasan.",
-                    route('customer.fines.index'),
-                    'warning'
+                    'Pengembalian Selesai',
+                    implode(' ', $parts),
+                    route('customer.rentals.show', $booking),
+                    $totalFine > 0 ? 'warning' : 'success'
                 ));
+
+                if ($fineAmountDue > 0) {
+                    $booking->user->notify(new \App\Notifications\BookingStatusNotification(
+                        'Denda Diterbitkan',
+                        'Sisa tagihan denda sebesar Rp ' . number_format($fineAmountDue, 0, ',', '.') . " untuk booking #{$booking->id} telah diterbitkan. Silakan lakukan pelunasan.",
+                        route('customer.fines.index'),
+                        'warning'
+                    ));
+                }
+            } catch (\Throwable $e) {
+                report($e);
             }
         }
 
@@ -535,12 +543,16 @@ class RentalController extends Controller
         });
 
         if ($target === 'cancelled' && $booking->user) {
-            $booking->user->notify(new \App\Notifications\BookingStatusNotification(
-                'Booking Dibatalkan',
-                "Booking #{$booking->id} dibatalkan oleh admin.",
-                route('customer.rentals.show', $booking),
-                'warning'
-            ));
+            try {
+                $booking->user->notify(new \App\Notifications\BookingStatusNotification(
+                    'Booking Dibatalkan',
+                    "Booking #{$booking->id} dibatalkan oleh admin.",
+                    route('customer.rentals.show', $booking),
+                    'warning'
+                ));
+            } catch (\Throwable $e) {
+                report($e);
+            }
         }
 
         return back()->with('success', 'Status booking berhasil diperbarui menjadi ' . ucfirst($target) . '.');
@@ -582,12 +594,16 @@ class RentalController extends Controller
             $booking->payment?->update(['amount' => $newTotal + (float) $booking->deposit_amount]);
         });
 
-        $booking->user?->notify(new \App\Notifications\BookingStatusNotification(
-            'Ongkos Antar Dikonfirmasi',
-            'Ongkos antar booking #' . $booking->id . ' ditetapkan Rp ' . number_format($newFee, 0, ',', '.') . '. Silakan selesaikan pembayaran sebelum ' . $booking->fresh()->payment_deadline->format('d M Y H:i') . '.',
-            route('customer.rentals.show', $booking),
-            'info'
-        ));
+        try {
+            $booking->user?->notify(new \App\Notifications\BookingStatusNotification(
+                'Ongkos Antar Dikonfirmasi',
+                'Ongkos antar booking #' . $booking->id . ' ditetapkan Rp ' . number_format($newFee, 0, ',', '.') . '. Silakan selesaikan pembayaran sebelum ' . $booking->fresh()->payment_deadline->format('d M Y H:i') . '.',
+                route('customer.rentals.show', $booking),
+                'info'
+            ));
+        } catch (\Throwable $e) {
+            report($e);
+        }
 
         \App\Models\AdminActivityLog::log('booking.delivery_fee_set', $booking, "Ongkos antar booking #{$booking->id} ditetapkan Rp " . number_format($newFee, 0, ',', '.') . '.');
 
@@ -643,12 +659,16 @@ class RentalController extends Controller
                 ? "Permintaan pembatalan untuk booking #{$booking->id} telah dikonfirmasi (status: cancelled, uang booking tidak kembali)."
                 : "Booking #{$booking->id} dibatalkan oleh admin.";
 
-            $booking->user->notify(new \App\Notifications\BookingStatusNotification(
-                'Booking Dibatalkan',
-                $message,
-                route('customer.rentals.show', $booking),
-                'warning'
-            ));
+            try {
+                $booking->user->notify(new \App\Notifications\BookingStatusNotification(
+                    'Booking Dibatalkan',
+                    $message,
+                    route('customer.rentals.show', $booking),
+                    'warning'
+                ));
+            } catch (\Throwable $e) {
+                report($e);
+            }
         }
 
         \App\Models\AdminActivityLog::log('booking.cancelled', $booking, "Booking #{$booking->id} dibatalkan oleh admin/petugas.");
@@ -735,12 +755,16 @@ class RentalController extends Controller
             }
         });
 
-        $booking->user?->notify(new \App\Notifications\BookingStatusNotification(
-            'Jadwal Booking Diubah',
-            "Jadwal booking #{$booking->id} diubah menjadi {$newStart->format('d M Y H:i')} s/d {$newEnd->format('d M Y H:i')}.",
-            route('customer.rentals.show', $booking),
-            'info'
-        ));
+        try {
+            $booking->user?->notify(new \App\Notifications\BookingStatusNotification(
+                'Jadwal Booking Diubah',
+                "Jadwal booking #{$booking->id} diubah menjadi {$newStart->format('d M Y H:i')} s/d {$newEnd->format('d M Y H:i')}.",
+                route('customer.rentals.show', $booking),
+                'info'
+            ));
+        } catch (\Throwable $e) {
+            report($e);
+        }
 
         \App\Models\AdminActivityLog::log('booking.rescheduled', $booking, "Booking #{$booking->id} dijadwalkan ulang ke {$newStart->format('d/m/Y H:i')} - {$newEnd->format('d/m/Y H:i')}.");
 
@@ -803,12 +827,16 @@ class RentalController extends Controller
         $updated = $result['booking'];
 
         $updated->loadMissing('user');
-        $updated->user?->notify(new \App\Notifications\BookingStatusNotification(
-            'Unit Mobil Diganti',
-            "Unit untuk booking #{$updated->id} diganti dari {$result['old']} ke {$result['new']} dengan jadwal dan harga yang sama.",
-            route('customer.rentals.show', $updated),
-            'info'
-        ));
+        try {
+            $updated->user?->notify(new \App\Notifications\BookingStatusNotification(
+                'Unit Mobil Diganti',
+                "Unit untuk booking #{$updated->id} diganti dari {$result['old']} ke {$result['new']} dengan jadwal dan harga yang sama.",
+                route('customer.rentals.show', $updated),
+                'info'
+            ));
+        } catch (\Throwable $e) {
+            report($e);
+        }
 
         \App\Models\AdminActivityLog::log('booking.car_reassigned', $updated, "Booking #{$updated->id}: {$result['old']} diganti ke {$result['new']}.");
 

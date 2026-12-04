@@ -68,12 +68,16 @@ class PaymentController extends Controller
             $payment->booking->update(['booking_status' => 'confirmed', 'expired_at' => null]);
 
             if ($payment->booking->user) {
-                $payment->booking->user->notify(new BookingStatusNotification(
-                    'Pesanan Tunai Dikonfirmasi',
-                    "Pesanan #{$payment->booking->id} dikonfirmasi. Silakan bayar tunai saat pengambilan unit.",
-                    route('customer.rentals.show', $payment->booking),
-                    'success'
-                ));
+                try {
+                    $payment->booking->user->notify(new BookingStatusNotification(
+                        'Pesanan Tunai Dikonfirmasi',
+                        "Pesanan #{$payment->booking->id} dikonfirmasi. Silakan bayar tunai saat pengambilan unit.",
+                        route('customer.rentals.show', $payment->booking),
+                        'success'
+                    ));
+                } catch (\Throwable $e) {
+                    report($e);
+                }
             }
 
             \App\Models\AdminActivityLog::log('booking.cash_confirmed', $payment->booking, "Pesanan tunai #{$payment->booking_id} dikonfirmasi (bayar saat serah terima).");
@@ -99,12 +103,16 @@ class PaymentController extends Controller
         });
 
         if ($payment->booking?->user) {
-            $payment->booking->user->notify(new BookingStatusNotification(
-                'Pembayaran Diverifikasi',
-                "Pembayaran untuk booking #{$payment->booking->id} telah diverifikasi. Status booking kini Confirmed.",
-                route('customer.rentals.show', $payment->booking),
-                'success'
-            ));
+            try {
+                $payment->booking->user->notify(new BookingStatusNotification(
+                    'Pembayaran Diverifikasi',
+                    "Pembayaran untuk booking #{$payment->booking->id} telah diverifikasi. Status booking kini Confirmed.",
+                    route('customer.rentals.show', $payment->booking),
+                    'success'
+                ));
+            } catch (\Throwable $e) {
+                report($e);
+            }
         }
 
         \App\Models\AdminActivityLog::log('payment.verified', $payment, "Pembayaran #{$payment->id} untuk booking #{$payment->booking_id} diverifikasi.");
@@ -135,12 +143,16 @@ class PaymentController extends Controller
             });
 
             if ($payment->booking?->user) {
-                $payment->booking->user->notify(new BookingStatusNotification(
-                    'Pesanan Tunai Ditolak',
-                    "Pesanan #{$payment->booking->id} ditolak/dibatalkan oleh admin.",
-                    route('customer.rentals.show', $payment->booking),
-                    'warning'
-                ));
+                try {
+                    $payment->booking->user->notify(new BookingStatusNotification(
+                        'Pesanan Tunai Ditolak',
+                        "Pesanan #{$payment->booking->id} ditolak/dibatalkan oleh admin.",
+                        route('customer.rentals.show', $payment->booking),
+                        'warning'
+                    ));
+                } catch (\Throwable $e) {
+                    report($e);
+                }
             }
 
             \App\Models\AdminActivityLog::log('payment.rejected', $payment, "Pesanan tunai #{$payment->booking_id} ditolak dan dibatalkan.");
@@ -160,12 +172,16 @@ class PaymentController extends Controller
         });
 
         if ($payment->booking?->user) {
-            $payment->booking->user->notify(new BookingStatusNotification(
-                'Pembayaran Ditolak',
-                "Bukti pembayaran untuk booking #{$payment->booking->id} ditolak. Silakan unggah ulang bukti pembayaran yang valid.",
-                route('customer.rentals.show', $payment->booking),
-                'warning'
-            ));
+            try {
+                $payment->booking->user->notify(new BookingStatusNotification(
+                    'Pembayaran Ditolak',
+                    "Bukti pembayaran untuk booking #{$payment->booking->id} ditolak. Silakan unggah ulang bukti pembayaran yang valid.",
+                    route('customer.rentals.show', $payment->booking),
+                    'warning'
+                ));
+            } catch (\Throwable $e) {
+                report($e);
+            }
         }
 
         \App\Models\AdminActivityLog::log('payment.rejected', $payment, "Pembayaran #{$payment->id} untuk booking #{$payment->booking_id} ditolak.");

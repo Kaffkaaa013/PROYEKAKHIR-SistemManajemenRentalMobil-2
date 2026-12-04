@@ -51,12 +51,16 @@ class FineController extends Controller
         ]);
 
         if ($carReturn->booking?->user) {
-            $carReturn->booking->user->notify(new \App\Notifications\BookingStatusNotification(
-                'Denda Terverifikasi',
-                "Pelunasan denda untuk booking #{$carReturn->booking->id} telah diverifikasi.",
-                route('customer.fines.index'),
-                'success'
-            ));
+            try {
+                $carReturn->booking->user->notify(new \App\Notifications\BookingStatusNotification(
+                    'Denda Terverifikasi',
+                    "Pelunasan denda untuk booking #{$carReturn->booking->id} telah diverifikasi.",
+                    route('customer.fines.index'),
+                    'success'
+                ));
+            } catch (\Throwable $e) {
+                report($e);
+            }
         }
 
         return back()->with('success', 'Pelunasan denda diverifikasi.');
