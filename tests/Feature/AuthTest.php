@@ -17,7 +17,6 @@ class AuthTest extends TestCase
 
         $response->assertStatus(200);
         $response->assertSee('Masuk ke Akun Anda');
-        $response->assertSee('admin@rentcar.com');
     }
 
     public function test_register_screen_can_be_rendered(): void

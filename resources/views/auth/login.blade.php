@@ -177,61 +177,6 @@
                 </button>
             </form>
 
-            {{-- Demo Helper Buttons (Sangat Membantu Saat Presentasi / Demo Mahasiswa) --}}
-            <div class="mt-6 pt-6 border-t border-white/[0.07]">
-                <p class="text-xs font-bold text-slate-400 uppercase tracking-wider text-center mb-3">
-                    Akses Demo Cepat (Klik untuk Isi Otomatis)
-                </p>
-                <div class="grid grid-cols-2 gap-2.5">
-                    <button
-                        type="button"
-                        onclick="fillCredentials('admin@rentcar.com', 'admin123')"
-                        class="p-2.5 bg-ink-800/60 hover:bg-ink-800 border border-white/10 hover:border-brand-400/40 rounded-xl text-left transition-all group cursor-pointer"
-                    >
-                        <div class="flex items-center gap-1.5 text-xs font-bold text-slate-200 group-hover:text-brand-300 transition-colors">
-                            <i data-lucide="shield" class="w-3.5 h-3.5 text-brand-400"></i>
-                            <span>Akun Admin</span>
-                        </div>
-                        <span class="text-[10px] text-slate-400 block mt-0.5">admin@rentcar.com</span>
-                    </button>
-
-                    <button
-                        type="button"
-                        onclick="fillCredentials('staff@rentcar.com', 'staff123')"
-                        class="p-2.5 bg-ink-800/60 hover:bg-ink-800 border border-white/10 hover:border-brand-400/40 rounded-xl text-left transition-all group cursor-pointer"
-                    >
-                        <div class="flex items-center gap-1.5 text-xs font-bold text-slate-200 group-hover:text-brand-300 transition-colors">
-                            <i data-lucide="user" class="w-3.5 h-3.5 text-brand-400"></i>
-                            <span>Akun Petugas</span>
-                        </div>
-                        <span class="text-[10px] text-slate-400 block mt-0.5">staff@rentcar.com</span>
-                    </button>
-
-                    <button
-                        type="button"
-                        onclick="fillCredentials('fio@gmail.com', 'password123')"
-                        class="p-2.5 bg-ink-800/60 hover:bg-ink-800 border border-white/10 hover:border-brand-400/40 rounded-xl text-left transition-all group cursor-pointer"
-                    >
-                        <div class="flex items-center gap-1.5 text-xs font-bold text-slate-200 group-hover:text-brand-300 transition-colors">
-                            <i data-lucide="user" class="w-3.5 h-3.5 text-brand-400"></i>
-                            <span>Customer: Fio</span>
-                        </div>
-                        <span class="text-[10px] text-slate-400 block mt-0.5">fio@gmail.com</span>
-                    </button>
-
-                    <button
-                        type="button"
-                        onclick="fillCredentials('rizki@gmail.com', 'password123')"
-                        class="p-2.5 bg-ink-800/60 hover:bg-ink-800 border border-white/10 hover:border-brand-400/40 rounded-xl text-left transition-all group cursor-pointer"
-                    >
-                        <div class="flex items-center gap-1.5 text-xs font-bold text-slate-200 group-hover:text-brand-300 transition-colors">
-                            <i data-lucide="user" class="w-3.5 h-3.5 text-brand-400"></i>
-                            <span>Customer: Rizki</span>
-                        </div>
-                        <span class="text-[10px] text-slate-400 block mt-0.5">rizki@gmail.com</span>
-                    </button>
-                </div>
-            </div>
         </div>
 
         {{-- Kembali ke Beranda --}}
@@ -264,11 +209,6 @@
                 eye.classList.remove('hidden');
                 eyeOff.classList.add('hidden');
             }
-        }
-
-        function fillCredentials(email, pass) {
-            document.getElementById('email').value = email;
-            document.getElementById('password').value = pass;
         }
     </script>
 </body>

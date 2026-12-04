@@ -25,13 +25,14 @@
             @csrf
             <div>
                 <span class="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-3">Rating *</span>
-                <div class="flex flex-row-reverse justify-start gap-1.5">
-                    @for ($i = 5; $i >= 1; $i--)
-                        <input type="radio" name="rating" id="rating{{ $i }}" value="{{ $i }}" class="peer sr-only" {{ (int) old('rating') === $i ? 'checked' : '' }} required>
-                        <label for="rating{{ $i }}" title="{{ $i }} bintang"
-                            class="text-3xl cursor-pointer text-slate-700 transition-colors peer-checked:text-amber-400 peer-hover:text-amber-300 hover:text-amber-300 select-none">&#9733;</label>
+                <input type="hidden" name="rating" id="ratingValue" value="{{ old('rating') }}" required>
+                <div class="flex gap-1.5" id="starRating">
+                    @for ($i = 1; $i <= 5; $i++)
+                        <button type="button" data-value="{{ $i }}" aria-label="{{ $i }} bintang"
+                            class="star-btn text-3xl cursor-pointer transition-colors select-none {{ (int) old('rating') >= $i ? 'text-amber-400' : 'text-slate-700 hover:text-amber-300' }}">&#9733;</button>
                     @endfor
                 </div>
+                <p id="ratingError" class="hidden mt-1.5 text-[11px] text-rose-300">Pilih rating bintang 1 sampai 5.</p>
             </div>
 
             <div>
@@ -46,4 +47,43 @@
             </div>
         </form>
     </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const stars = document.querySelectorAll('#starRating .star-btn');
+            const ratingInput = document.getElementById('ratingValue');
+            const ratingError = document.getElementById('ratingError');
+            let selected = parseInt(ratingInput.value) || 0;
+
+            function paint(value) {
+                stars.forEach(btn => {
+                    const v = parseInt(btn.dataset.value);
+                    btn.classList.toggle('text-amber-400', v <= value);
+                    btn.classList.toggle('text-slate-700', v > value);
+                    btn.classList.toggle('hover:text-amber-300', v > value);
+                });
+            }
+
+            stars.forEach(btn => {
+                btn.addEventListener('click', () => {
+                    selected = parseInt(btn.dataset.value);
+                    ratingInput.value = selected;
+                    ratingError.classList.add('hidden');
+                    paint(selected);
+                });
+                btn.addEventListener('mouseenter', () => paint(selected || parseInt(btn.dataset.value)));
+            });
+
+            document.getElementById('starRating').addEventListener('mouseleave', () => paint(selected));
+
+            ratingInput.closest('form').addEventListener('submit', (e) => {
+                if (!selected) {
+                    e.preventDefault();
+                    ratingError.classList.remove('hidden');
+                }
+            });
+
+            paint(selected);
+        });
+    </script>
 @endsection
