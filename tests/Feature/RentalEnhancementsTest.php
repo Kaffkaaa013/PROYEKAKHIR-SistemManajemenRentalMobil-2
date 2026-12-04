@@ -324,6 +324,23 @@ class RentalEnhancementsTest extends TestCase
         $this->get(route('cars.index'))->assertSee('Zenix Rahasia');
     }
 
+    public function test_staff_can_report_problem_car_and_admin_gets_notified(): void
+    {
+        $staff = User::factory()->create(['role' => 'staff']);
+        $admin = User::factory()->create(['role' => 'admin']);
+        $car = $this->car('B 7 BB', 400000, 100000, 'Mobil Dinas');
+
+        $this->actingAs($staff)->get(route('admin.car-reports.create'))->assertOk();
+        $this->actingAs($staff)->post(route('admin.car-reports.store'), [
+            'car_id' => $car->id, 'issue_type' => 'servis_berkala', 'description' => 'Sudah 10.000 km, perlu servis berkala.',
+        ])->assertSessionHasNoErrors();
+
+        $this->assertSame('maintenance', $car->fresh()->status);
+        $this->assertSame(1, CarReport::open()->count());
+        $this->assertSame($staff->id, CarReport::firstOrFail()->reported_by);
+        $this->assertSame(1, $admin->notifications()->where('data->title', 'Laporan Mobil Bermasalah')->count());
+    }
+
     public function test_only_admin_can_list_and_resolve_reports_and_customer_cannot_report_others_booking(): void
     {
         $staff = User::factory()->create(['role' => 'staff']);

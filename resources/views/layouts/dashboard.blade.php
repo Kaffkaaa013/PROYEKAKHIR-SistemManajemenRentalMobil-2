@@ -82,6 +82,7 @@
         // Menu dikelompokkan per bagian agar perbedaan hak akses tiap role jelas.
         $operational = [
             ['admin.rentals.index', 'Booking & Pengembalian', ['admin.rentals.*'], 'clipboard-list'],
+            ['admin.car-reports.create', 'Lapor Mobil Bermasalah', ['admin.car-reports.create', 'admin.car-reports.store'], 'wrench'],
             ['admin.payments.index', 'Pembayaran', ['admin.payments.*'], 'credit-card'],
             ['admin.fines.index', 'Denda', ['admin.fines.*'], 'alert-circle'],
         ];

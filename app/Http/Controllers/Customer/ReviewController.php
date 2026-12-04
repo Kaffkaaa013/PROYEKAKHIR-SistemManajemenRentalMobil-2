@@ -72,12 +72,16 @@ class ReviewController extends Controller
 
         $recipients = User::whereIn('role', [User::ROLE_ADMIN, User::ROLE_STAFF])->get();
 
-        Notification::send($recipients, new BookingStatusNotification(
-            'Ulasan Baru Masuk',
-            "Ulasan dari {$customerName} dengan mobil {$carType}",
-            route('admin.rentals.show', $booking->id, false),
-            'info'
-        ));
+        try {
+            Notification::send($recipients, new BookingStatusNotification(
+                'Ulasan Baru Masuk',
+                "Ulasan dari {$customerName} dengan mobil {$carType}",
+                route('admin.rentals.show', $booking->id, false),
+                'info'
+            ));
+        } catch (\Throwable $e) {
+            report($e);
+        }
 
         return redirect()->route('customer.rentals.show', $booking)->with('success', 'Terima kasih! Ulasan Anda terkirim dan akan ditampilkan setelah disetujui admin.');
     }
