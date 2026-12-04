@@ -82,7 +82,25 @@
                                     <div class="mt-1 text-[11px] font-medium text-rose-300">Resign {{ $driver->resigned_at->format('d M Y') }}</div>
                                 @endif
                             </td>
-                            <td class="px-5 py-3.5 text-slate-400">{{ $driver->active_bookings_count }} booking</td>
+                            <td class="px-5 py-3.5 text-slate-400">
+                                @if($driver->activeBookings->isEmpty())
+                                    <span class="text-slate-600">—</span>
+                                @else
+                                    <div class="space-y-1.5">
+                                        @foreach($driver->activeBookings as $activeBooking)
+                                            <a href="{{ route('admin.rentals.show', $activeBooking) }}" class="flex items-center gap-2 group">
+                                                <span class="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded border {{ $activeBooking->booking_status === 'ongoing' ? 'bg-amber-400/10 text-amber-300 border-amber-400/20' : 'bg-sky-400/10 text-sky-300 border-sky-400/20' }}">
+                                                    {{ $activeBooking->booking_status === 'ongoing' ? 'Ongoing' : 'Confirmed' }}
+                                                </span>
+                                                <span class="text-xs text-slate-300 group-hover:text-brand-300 transition-colors">
+                                                    #{{ $activeBooking->id }} · {{ $activeBooking->car?->name ?? '—' }} · {{ $activeBooking->start_date?->format('d/m') }}–{{ $activeBooking->end_date?->format('d/m') }}
+                                                    @if($activeBooking->user) · {{ $activeBooking->user->name }} @endif
+                                                </span>
+                                            </a>
+                                        @endforeach
+                                    </div>
+                                @endif
+                            </td>
                             <td class="px-5 py-3.5 text-right space-x-2 whitespace-nowrap">
                                 <button type="button" onclick="document.getElementById('edit-driver-{{ $driver->id }}').classList.toggle('hidden')" class="text-xs font-bold text-brand-300 hover:text-brand-200">Edit</button>
 

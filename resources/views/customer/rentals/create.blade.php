@@ -236,10 +236,10 @@
                 </div>
 
                 <div>
-                    <label class="flex items-start gap-2.5 cursor-pointer">
+                    <label class="flex items-start gap-2.5 cursor-pointer p-3.5 rounded-xl bg-white/[0.03] border border-white/10">
                         <input type="checkbox" name="terms_accepted" value="1" required {{ old('terms_accepted') ? 'checked' : '' }}
                             class="mt-0.5 w-4 h-4 rounded border-white/20 bg-ink-800 accent-brand-500">
-                        <span class="text-xs text-slate-400 leading-relaxed">
+                        <span class="text-xs text-slate-300 leading-relaxed">
                             Saya menyetujui <a href="{{ route('privacy') }}" data-legal-open="privacy" class="text-brand-300 font-semibold hover:text-brand-200">Kebijakan Privasi</a> dan
                             <a href="{{ route('terms') }}" data-legal-open="terms" class="text-brand-300 font-semibold hover:text-brand-200">Syarat &amp; Ketentuan</a> yang berlaku.
                         </span>

@@ -15,7 +15,10 @@ class DriverController extends Controller
         $status = $request->query('status', 'all');
         $search = trim((string) $request->query('search', ''));
 
-        $drivers = Driver::withCount('activeBookings')
+        $drivers = Driver::with(['activeBookings' => function ($query) {
+                $query->with(['car', 'user'])->orderBy('start_date');
+            }])
+            ->withCount('activeBookings')
             ->when(in_array($status, ['available', 'on_duty', 'inactive'], true), function ($query) use ($status) {
                 $query->where('status', $status);
             })

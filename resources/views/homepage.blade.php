@@ -34,7 +34,7 @@
                 </h1>
 
                 <p class="mt-6 max-w-md text-[15px] leading-relaxed text-slate-400">
-                    Lebih dari 50 unit terawat dengan dokumen lengkap. Booking online, bayar transparan, dan pengembalian yang jelas aturannya.
+                    {{ $cars->count() }} unit terawat dengan dokumen lengkap. Booking online, bayar transparan, dan pengembalian yang jelas aturannya.
                 </p>
 
                 {{-- Search bar - satu kesatuan, tanpa kartu --}}
@@ -112,10 +112,10 @@
         {{-- Statistik — satu baris dengan pembatas tipis --}}
         <div class="mt-20 grid grid-cols-2 lg:grid-cols-4 border-t border-white/[0.07] pt-8">
             @foreach ([
-                ['value' => '50+', 'label' => 'Unit armada'],
-                ['value' => '500+', 'label' => 'Penyewa puas'],
+                ['value' => (string) $cars->count(), 'label' => 'Unit armada'],
+                ['value' => (string) \App\Models\User::where('role', 'customer')->count(), 'label' => 'Pelanggan terdaftar'],
                 ['value' => $averageRating ? number_format($averageRating, 1) : '—', 'label' => 'Rating layanan'],
-                ['value' => '24 jam', 'label' => 'Verifikasi bayar'],
+                ['value' => \App\Models\Setting::get('company_hours', '24 jam'), 'label' => 'Jam operasional'],
             ] as $i => $stat)
                 <div class="{{ $i > 0 ? 'lg:border-l lg:border-white/[0.07] lg:pl-8' : '' }} {{ $i % 2 === 1 ? 'border-l border-white/[0.07] pl-6 lg:pl-8' : '' }} py-1">
                     <p class="font-display text-3xl font-semibold tracking-tight text-white">{{ $stat['value'] }}</p>
