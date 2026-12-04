@@ -170,6 +170,20 @@
                 @if ($booking->is_overdue)
                     <p class="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-200"><strong>OVERDUE</strong> — melewati batas kembali {{ $booking->end_date->format('d M Y H:i') }}. Unit tetap terkunci sampai dikembalikan.</p>
                 @endif
+
+                {{-- Status Konfirmasi Kondisi Serah Terima dari Customer --}}
+                @if ($booking->handover_dispute_note)
+                    <div class="p-4 rounded-xl bg-amber-400/10 border border-amber-400/30 text-xs text-amber-200 space-y-1">
+                        <span class="block text-[10px] font-bold uppercase tracking-wider text-amber-300">Laporan Masalah Kondisi Serah Terima (Customer)</span>
+                        <p>{{ $booking->handover_dispute_note }}</p>
+                    </div>
+                @elseif ($booking->handover_acknowledged_at)
+                    <div class="p-3.5 rounded-xl bg-emerald-400/10 border border-emerald-400/20 text-xs text-emerald-200">
+                        <strong>Kondisi Serah Terima Dikonfirmasi Sesuai</strong> oleh customer pada {{ $booking->handover_acknowledged_at->format('d M Y, H:i') }}.
+                    </div>
+                @elseif ($booking->booking_status === 'ongoing')
+                    <p class="text-[11px] text-slate-500">Menunggu konfirmasi kondisi awal serah terima dari customer.</p>
+                @endif
             </div>
 
             {{-- Unit Pengganti (Reassign Car) --}}
