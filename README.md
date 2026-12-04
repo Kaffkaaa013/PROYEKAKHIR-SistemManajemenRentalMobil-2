@@ -113,7 +113,8 @@ Akun demo hasil seeder tersedia untuk tiga role utama:
 |---|---|---|
 | Admin | `admin@rentcar.com` | `admin123` |
 | Staff | `staff@rentcar.com` | `staff123` |
-| Customer | `fio@gmail.com` | `password123` |
+| Customer 1 | `fio@gmail.com` | `password123` |
+| Customer 2 | `rizki@gmail.com` | `password123` |
 
 Akun customer lain (`rizki`, `budi.santoso`, `siti.nur`, `dewi.lestari`, `hendra.wijaya` @gmail.com) tersedia dengan password `password123`. Daftar lengkap ada di `database/seeders/UserSeeder.php`.
 
