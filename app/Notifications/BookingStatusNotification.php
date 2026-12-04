@@ -23,7 +23,19 @@ class BookingStatusNotification extends Notification
      */
     public function via(object $notifiable): array
     {
-        return ['database', 'mail'];
+        $channels = ['database'];
+
+        $mailer = config('mail.default');
+        $mailUser = config('mail.mailers.smtp.username');$mailPass = config('mail.mailers.smtp.password');
+
+        if (
+            in_array($mailer, ['log', 'array'], true)
+            || (! empty($mailUser) && $mailUser !== 'emailanda@gmail.com' && ! empty($mailPass))
+        ) {
+            $channels[] = 'mail';
+        }
+
+        return $channels;
     }
 
     public function toMail(object $notifiable): MailMessage

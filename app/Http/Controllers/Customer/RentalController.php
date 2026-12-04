@@ -275,22 +275,30 @@ class RentalController extends Controller
 
         User::whereIn('role', [User::ROLE_ADMIN, User::ROLE_STAFF])
             ->each(function ($staff) use ($booking) {
-                $staff->notify(new BookingStatusNotification(
-                    'Booking Baru Masuk',
-                    "Booking #{$booking->id} oleh {$booking->borrower_name} menunggu verifikasi.",
-                    route('admin.rentals.show', $booking),
-                    'info'
-                ));
+                try {
+                    $staff->notify(new BookingStatusNotification(
+                        'Booking Baru Masuk',
+                        "Booking #{$booking->id} oleh {$booking->borrower_name} menunggu verifikasi.",
+                        route('admin.rentals.show', $booking),
+                        'info'
+                    ));
+                } catch (\Throwable $e) {
+                    report($e);
+                }
             });
 
         if ($booking->isAwaitingDeliveryFee()) {
             User::where('role', User::ROLE_ADMIN)->each(function ($admin) use ($booking) {
-                $admin->notify(new BookingStatusNotification(
-                    'Ongkos Antar Perlu Dikonfirmasi',
-                    "Booking #{$booking->id} diantar ke luar Jabodetabek. Mohon input ongkos antar agar customer dapat membayar.",
-                    route('admin.rentals.show', $booking),
-                    'warning'
-                ));
+                try {
+                    $admin->notify(new BookingStatusNotification(
+                        'Ongkos Antar Perlu Dikonfirmasi',
+                        "Booking #{$booking->id} diantar ke luar Jabodetabek. Mohon input ongkos antar agar customer dapat membayar.",
+                        route('admin.rentals.show', $booking),
+                        'warning'
+                    ));
+                } catch (\Throwable $e) {
+                    report($e);
+                }
             });
 
             return redirect()
@@ -450,12 +458,16 @@ class RentalController extends Controller
 
         User::whereIn('role', [User::ROLE_ADMIN, User::ROLE_STAFF])
             ->each(function ($staff) use ($booking, $customerName, $carName) {
-                $staff->notify(new BookingStatusNotification(
-                    'Permintaan Pembatalan Booking',
-                    "Booking #{$booking->id} ({$carName}) oleh {$customerName} mengajukan permintaan pembatalan sewa.",
-                    route('admin.rentals.show', $booking),
-                    'warning'
-                ));
+                try {
+                    $staff->notify(new BookingStatusNotification(
+                        'Permintaan Pembatalan Booking',
+                        "Booking #{$booking->id} ({$carName}) oleh {$customerName} mengajukan permintaan pembatalan sewa.",
+                        route('admin.rentals.show', $booking),
+                        'warning'
+                    ));
+                } catch (\Throwable $e) {
+                    report($e);
+                }
             });
 
         return back()->with('success', 'Permintaan pembatalan booking berhasil dikirim ke Admin dan Petugas. Menunggu konfirmasi pembatalan.');
@@ -496,12 +508,16 @@ class RentalController extends Controller
 
         User::whereIn('role', [User::ROLE_ADMIN, User::ROLE_STAFF])
             ->each(function ($staff) use ($booking, $validated) {
-                $staff->notify(new BookingStatusNotification(
-                    'Laporan Kondisi Serah Terima',
-                    "Booking #{$booking->id}: customer melaporkan masalah kondisi awal ({$validated['handover_dispute_note']}).",
-                    route('admin.rentals.show', $booking),
-                    'warning'
-                ));
+                try {
+                    $staff->notify(new BookingStatusNotification(
+                        'Laporan Kondisi Serah Terima',
+                        "Booking #{$booking->id}: customer melaporkan masalah kondisi awal ({$validated['handover_dispute_note']}).",
+                        route('admin.rentals.show', $booking),
+                        'warning'
+                    ));
+                } catch (\Throwable $e) {
+                    report($e);
+                }
             });
 
         return back()->with('success', 'Laporan kondisi awal telah dikirim ke Admin dan Petugas.');
