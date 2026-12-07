@@ -86,7 +86,7 @@ class AuthController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:100'],
             'email' => ['required', 'string', 'email', 'max:100', 'unique:users,email'],
-            'phone' => ['required', 'string', 'max:20'],
+            'phone' => ['required', 'string', 'regex:/^[0-9]+$/', 'min:8', 'max:20'],
             'address' => ['nullable', 'string', 'max:500'],
             'password' => ['required', 'confirmed', Password::min(8)],
         ], [
@@ -94,6 +94,9 @@ class AuthController extends Controller
             'email.required' => 'Alamat email wajib diisi.',
             'email.unique' => 'Email ini sudah terdaftar. Silakan login.',
             'phone.required' => 'Nomor telepon/WhatsApp wajib diisi.',
+            'phone.regex' => 'Nomor telepon/WhatsApp hanya boleh berisi angka.',
+            'phone.min' => 'Nomor telepon/WhatsApp minimal 8 digit.',
+            'phone.max' => 'Nomor telepon/WhatsApp maksimal 20 digit.',
             'password.required' => 'Password wajib diisi.',
             'password.min' => 'Password minimal terdiri dari 8 karakter.',
             'password.confirmed' => 'Konfirmasi password tidak cocok.',
