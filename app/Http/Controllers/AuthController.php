@@ -86,7 +86,7 @@ class AuthController extends Controller
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:100'],
             'email' => ['required', 'string', 'email', 'max:100', 'unique:users,email'],
-            'phone' => ['required', 'string', 'regex:/^[0-9]+$/', 'min:8', 'max:20'],
+            'phone' => ['required', 'string', 'regex:/^[0-9]+$/', 'min:8', 'max:15'],
             'address' => ['nullable', 'string', 'max:500'],
             'password' => ['required', 'confirmed', Password::min(8)],
         ], [
@@ -96,7 +96,7 @@ class AuthController extends Controller
             'phone.required' => 'Nomor telepon/WhatsApp wajib diisi.',
             'phone.regex' => 'Nomor telepon/WhatsApp hanya boleh berisi angka.',
             'phone.min' => 'Nomor telepon/WhatsApp minimal 8 digit.',
-            'phone.max' => 'Nomor telepon/WhatsApp maksimal 20 digit.',
+            'phone.max' => 'Nomor telepon/WhatsApp maksimal 15 digit.',
             'password.required' => 'Password wajib diisi.',
             'password.min' => 'Password minimal terdiri dari 8 karakter.',
             'password.confirmed' => 'Konfirmasi password tidak cocok.',
@@ -126,7 +126,11 @@ class AuthController extends Controller
         Auth::login($user);
         $request->session()->regenerate();
 
-        $user->sendEmailVerificationNotification();
+        try {
+            $user->sendEmailVerificationNotification();
+        } catch (\Throwable $e) {
+            report($e);
+        }
 
         return redirect()->route('customer.dashboard')->with('success', 'Pendaftaran akun berhasil! Selamat datang di RentCar, ' . $user->name . '.');
     }

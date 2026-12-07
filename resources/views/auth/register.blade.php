@@ -55,7 +55,7 @@
     </style>
 </head>
 <body class="min-h-screen flex flex-col py-10 sm:px-6 lg:px-8 bg-ink-950 relative overflow-x-hidden overflow-y-auto">
-    {{-- Glow dekoratif (terkunci di background agar tidak memblokir scroll halaman) --}}
+    {{-- Glow dekoratif --}}
     <div class="fixed inset-0 pointer-events-none overflow-hidden">
         <div class="absolute -top-40 left-1/4 w-[480px] h-[480px] bg-brand-500/15 rounded-full blur-[120px]"></div>
         <div class="absolute -bottom-32 -right-24 w-[380px] h-[380px] bg-brand-400/10 rounded-full blur-[100px]"></div>
@@ -153,7 +153,7 @@
                             @enderror
                         </div>
 
-                        {{-- Input Nomor Telepon/WhatsApp (Hanya Angka) --}}
+                        {{-- Input Nomor Telepon/WhatsApp (Hanya Angka, Maksimal 15 Digit) --}}
                         <div>
                             <label for="phone" class="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1.5">
                                 No. Telepon / WhatsApp <span class="text-rose-500">*</span>
@@ -168,9 +168,9 @@
                                     id="phone"
                                     inputmode="numeric"
                                     pattern="[0-9]*"
-                                    maxlength="20"
+                                    maxlength="15"
                                     value="{{ old('phone') }}"
-                                    oninput="this.value = this.value.replace(/[^0-9]/g, '')"
+                                    oninput="this.value = this.value.replace(/[^0-9]/g, '').slice(0, 15)"
                                     required
                                     placeholder="081234567890"
                                     class="block w-full pl-10 pr-3.5 py-2.5 border @error('phone') border-rose-300 bg-rose-400/10 @else border-white/10 @enderror rounded-xl text-sm text-white placeholder-slate-400 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 transition-all font-medium"
@@ -182,7 +182,7 @@
                         </div>
                     </div>
 
-                    {{-- Input Alamat (Teks Putih & Bisa Diperpanjang / Scroll) --}}
+                    {{-- Input Alamat --}}
                     <div>
                         <label for="address" class="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1.5">
                             Alamat Domisili <span class="text-slate-400 font-normal lowercase">(opsional)</span>
