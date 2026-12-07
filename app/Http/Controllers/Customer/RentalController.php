@@ -379,7 +379,7 @@ class RentalController extends Controller
     }
 
     /**
-     * Simpan pembaruan catatan kondisi mobil atau ajukan permintaan pengembalian.
+     * Simpan pembaruan catatan kondisi mobil atau ajukan permintaan pengembalian manual kapan saja.
      */
     public function requestReturn(Request $request, Booking $booking): RedirectResponse
     {
@@ -387,19 +387,22 @@ class RentalController extends Controller
             abort(403, 'Anda tidak memiliki akses ke booking ini.');
         }
 
-        if ($booking->booking_status !== 'ongoing' || ($booking->carReturn && $booking->carReturn->return_status === 'completed')) {
-            return back()->with('error', 'Pengembalian sudah diselesaikan oleh Admin/Petugas. Catatan tidak dapat diubah lagi.');
+        if (! in_array($booking->booking_status, ['confirmed', 'ongoing'], true) || ($booking->carReturn && $booking->carReturn->return_status === 'completed')) {
+            return back()->with('error', 'Pengembalian sudah diselesaikan atau status booking tidak dapat dikembalikan.');
         }
 
+        $isNoteUpdate = $request->input('action') === 'update_note';
+
         $validated = $request->validate([
-            'condition_description' => ['required', 'string', 'max:1000'],
+            'condition_description' => [$isNoteUpdate ? 'required' : 'nullable', 'string', 'max:1000'],
         ], [
             'condition_description.required' => 'Catatan kondisi mobil wajib diisi.',
         ]);
 
         $existingReturn = $booking->carReturn;
         $hadCancelTag = $existingReturn && str_contains((string) $existingReturn->condition_description, '[PERMINTAAN_PEMBATALAN]');
-        $newDescription = trim($validated['condition_description']);
+        $rawInput = trim((string) ($validated['condition_description'] ?? ''));
+        $newDescription = $rawInput !== '' ? $rawInput : 'Customer mengajukan pengembalian mobil secara manual.';
 
         if ($hadCancelTag) {
             $newDescription = '[PERMINTAAN_PEMBATALAN] ' . $newDescription;
@@ -417,7 +420,7 @@ class RentalController extends Controller
             ]
         );
 
-        $message = $request->input('action') === 'update_note'
+        $message = $isNoteUpdate
             ? 'Catatan kondisi mobil berhasil diperbarui.'
             : 'Permintaan pengembalian mobil berhasil dikirim dan menunggu pengecekan Admin/Petugas.';
 
@@ -524,14 +527,14 @@ class RentalController extends Controller
     }
 
     /**
-     * Tampilkan status pengembalian mobil milik customer.
+     * Tampilkan status & tombol pengembalian manual mobil milik customer.
      */
     public function returns(Request $request): View
     {
         $bookings = $request->user()
             ->bookings()
             ->with(['car', 'carReturn'])
-            ->whereIn('booking_status', ['ongoing', 'completed'])
+            ->whereIn('booking_status', ['confirmed', 'ongoing', 'completed'])
             ->latest()
             ->get();
 

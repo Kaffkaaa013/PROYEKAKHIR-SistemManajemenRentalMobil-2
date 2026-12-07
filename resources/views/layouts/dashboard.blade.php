@@ -139,11 +139,21 @@
         $unreadCount = $authUser->unreadNotifications()->count();
     @endphp
 
-    {{-- Mobile Sidebar Backdrop --}}
-    <div id="sidebarBackdrop" onclick="toggleSidebar(false)" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-40 hidden lg:hidden"></div>
+    {{-- Sensor Hover sepanjang tepi kiri layar (Desktop) --}}
+    <div id="sidebarHoverEdge" class="fixed inset-y-0 left-0 z-40 w-4 hidden lg:block bg-transparent"></div>
 
-    {{-- Sidebar --}}
-    <aside id="dashboardSidebar" class="fixed inset-y-0 left-0 z-50 w-64 bg-ink-900 border-r border-white/5 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-in-out">
+    {{-- Tab Panah Kanan di tepi kiri layar saat Sidebar tersembunyi (Desktop) --}}
+    <div id="sidebarArrowTab"
+         title="Arahkan mouse ke tepi kiri untuk membuka menu"
+         class="fixed left-0 top-1/2 -translate-y-1/2 z-40 hidden lg:flex items-center justify-center w-7 h-14 rounded-r-xl bg-ink-850/95 border border-l-0 border-white/15 text-brand-400 hover:text-white hover:bg-brand-600 shadow-lg shadow-black/50 backdrop-blur-md transition-all duration-300 ease-out cursor-pointer">
+        <i data-lucide="chevron-right" class="w-4 h-4"></i>
+    </div>
+
+    {{-- Mobile Sidebar Backdrop --}}
+    <div id="sidebarBackdrop" onclick="toggleMobileSidebar(false)" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-40 hidden lg:hidden"></div>
+
+    {{-- Sidebar (Auto-geser ke kiri saat mouse keluar, muncul ke kanan saat mouse ke tepi kiri) --}}
+    <aside id="dashboardSidebar" class="fixed inset-y-0 left-0 z-50 w-64 bg-ink-900 border-r border-white/10 flex flex-col transform -translate-x-full transition-transform duration-300 ease-out">
         {{-- Logo Header --}}
         <div class="h-16 px-5 border-b border-white/5 flex items-center justify-between shrink-0">
             <a href="{{ route('homepage') }}" class="flex items-center gap-2.5 group">
@@ -152,7 +162,8 @@
                 </div>
                 <span class="text-xl font-display font-bold text-white tracking-tight">Rent<span class="text-brand-400">Car</span></span>
             </a>
-            <button type="button" onclick="toggleSidebar(false)" class="lg:hidden p-1.5 rounded-lg text-slate-500 hover:text-white hover:bg-white/5" aria-label="Tutup Menu">
+
+            <button type="button" onclick="toggleMobileSidebar(false)" class="lg:hidden p-1.5 rounded-lg text-slate-500 hover:text-white hover:bg-white/5" aria-label="Tutup Menu">
                 <i data-lucide="x" class="w-5 h-5"></i>
             </button>
         </div>
@@ -200,12 +211,12 @@
         </div>
     </aside>
 
-    {{-- Right Content Wrapper --}}
-    <div class="lg:pl-64 flex flex-col min-h-screen">
+    {{-- Content Wrapper (Full width karena sidebar auto-hide) --}}
+    <div class="flex flex-col min-h-screen">
         {{-- Topbar --}}
         <header class="bg-ink-900/80 backdrop-blur-xl border-b border-white/5 sticky top-0 z-30 h-16 px-4 sm:px-6 lg:px-8 flex items-center justify-between">
             <div class="flex items-center gap-3">
-                <button type="button" onclick="toggleSidebar(true)" class="lg:hidden p-2 rounded-xl text-slate-400 hover:text-white hover:bg-white/5 transition-colors" aria-label="Buka Menu">
+                <button type="button" onclick="toggleMobileSidebar(true)" class="lg:hidden p-2 rounded-xl text-slate-400 hover:text-white hover:bg-white/5 transition-colors" aria-label="Buka Menu">
                     <i data-lucide="menu" class="w-5 h-5"></i>
                 </button>
                 <h2 class="font-display text-base sm:text-lg font-bold text-white truncate">@yield('title', 'Dashboard')</h2>
@@ -308,7 +319,7 @@
     @stack('scripts')
 
     <script>
-        function toggleSidebar(open) {
+        function toggleMobileSidebar(open) {
             const sidebar = document.getElementById('dashboardSidebar');
             const backdrop = document.getElementById('sidebarBackdrop');
             if (open) {
@@ -321,6 +332,56 @@
         }
 
         document.addEventListener('DOMContentLoaded', () => {
+            const sidebar = document.getElementById('dashboardSidebar');
+            const hoverEdge = document.getElementById('sidebarHoverEdge');
+            const arrowTab = document.getElementById('sidebarArrowTab');
+            let hideTimer = null;
+
+            function isDesktop() {
+                return window.innerWidth >= 1024;
+            }
+
+            function showHoverSidebar() {
+                if (!isDesktop()) return;
+                clearTimeout(hideTimer);
+                sidebar.classList.remove('-translate-x-full');
+                sidebar.classList.add('translate-x-0', 'shadow-2xl', 'shadow-black/70');
+                arrowTab.classList.add('opacity-0', '-translate-x-full', 'pointer-events-none');
+            }
+
+            function hideHoverSidebar() {
+                if (!isDesktop()) return;
+                clearTimeout(hideTimer);
+                hideTimer = setTimeout(() => {
+                    sidebar.classList.add('-translate-x-full');
+                    sidebar.classList.remove('translate-x-0', 'shadow-2xl', 'shadow-black/70');
+                    arrowTab.classList.remove('opacity-0', '-translate-x-full', 'pointer-events-none');
+                }, 150);
+            }
+
+            // Muncul saat mouse mepet ke tepi kiri atau menyentuh panah kanan
+            hoverEdge.addEventListener('mouseenter', showHoverSidebar);
+            arrowTab.addEventListener('mouseenter', showHoverSidebar);
+            sidebar.addEventListener('mouseenter', showHoverSidebar);
+
+            // Menghilang bergeser ke kiri saat mouse keluar dari area sidebar
+            sidebar.addEventListener('mouseleave', hideHoverSidebar);
+            hoverEdge.addEventListener('mouseleave', (e) => {
+                if (!sidebar.contains(e.relatedTarget)) {
+                    hideHoverSidebar();
+                }
+            });
+
+            // Reset state saat ukuran layar berubah
+            window.addEventListener('resize', () => {
+                if (isDesktop()) {
+                    document.getElementById('sidebarBackdrop').classList.add('hidden');
+                    sidebar.classList.add('-translate-x-full');
+                    sidebar.classList.remove('translate-x-0', 'shadow-2xl', 'shadow-black/70');
+                    arrowTab.classList.remove('opacity-0', '-translate-x-full', 'pointer-events-none');
+                }
+            });
+
             if (typeof lucide !== 'undefined') {
                 lucide.createIcons();
             }

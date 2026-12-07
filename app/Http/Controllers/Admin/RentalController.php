@@ -103,12 +103,10 @@ class RentalController extends Controller
 
         $withDriver = $request->boolean('with_driver');
         $isCash = $validated['payment_method'] === 'Tunai';
-        // Tunai: status bayar tetap pending (unpaid) sampai tombol "Terima Pembayaran Tunai & Serah Terima Unit" ditekan.
         $isVerified = ! $isCash && $validated['payment_status'] === 'verified';
         $depositAmount = (float) Setting::get('deposit_amount');
 
         $result = DB::transaction(function () use ($validated, $withDriver, $isVerified, $isCash, $depositAmount) {
-            // Kunci baris mobil agar pengecekan jadwal & penyimpanan tidak bisa balapan (anti double-booking).
             $car = Car::whereKey($validated['car_id'])->lockForUpdate()->first();
 
             if (! $car || $car->status !== 'available') {
@@ -132,7 +130,6 @@ class RentalController extends Controller
 
             $pricing = Booking::calculatePricing($car, $validated['start_date'], $validated['end_date'], $withDriver);
 
-            // Verified / Tunai (disetujui admin) = confirmed; sisanya pending dengan batas waktu auto-cancel.
             $confirmed = $isVerified || $isCash;
             $expiredAt = $confirmed ? null : now()->addMinutes((int) Setting::get('payment_deadline_minutes'));
 
@@ -179,7 +176,6 @@ class RentalController extends Controller
 
         $redirect = redirect()->route('admin.rentals.show', $booking)->with('success', 'Booking berhasil dibuat.');
 
-        // Tunggakan denda yang masih di bawah batas: peringatan kuning (tidak memblokir).
         if ($fineTotal > 0) {
             $redirect->with('warning', 'Perhatian: customer ini masih memiliki tunggakan denda Rp ' . number_format($fineTotal, 0, ',', '.') . '. Ingatkan untuk segera melunasi.');
         }
@@ -195,11 +191,8 @@ class RentalController extends Controller
         $booking->load(['user', 'car.category', 'payment', 'carReturn', 'driver']);
 
         $canReassign = in_array($booking->booking_status, ['pending', 'confirmed'], true);
-
-        // Unit pengganti: hanya mobil lain yang benar-benar kosong pada jadwal booking ini.
         $replacementCars = $canReassign ? $booking->replacementCars() : collect();
 
-        // Penyewa sebelumnya yang telat (overdue) pada mobil yang sama dan masih menahan unit ini.
         $blockingOverdue = null;
         if ($canReassign) {
             $blockingOverdue = Booking::query()
@@ -220,15 +213,11 @@ class RentalController extends Controller
     }
 
     /**
-     * Cek apakah mobil boleh diserahkan sekarang. Mengembalikan pesan error, atau null jika boleh.
+     * Cek apakah mobil boleh diserahkan sekarang (manual tanpa batasan jam realtime).
      */
     private function handoverBlockedReason(Booking $booking): ?string
     {
         $booking->loadMissing('car');
-
-        if ($booking->start_date->gt(now()->addHours(2))) {
-            return 'Belum waktunya serah terima. Jadwal mulai: ' . $booking->start_date->format('d M Y H:i') . '.';
-        }
 
         if (! $booking->car || $booking->car->status !== 'available') {
             return 'Mobil sedang tidak tersedia (maintenance/nonaktif).';
@@ -244,7 +233,6 @@ class RentalController extends Controller
 
     /**
      * Serah terima mobil ke customer (Confirmed -> Ongoing).
-     * Untuk booking Tunai, aksi ini sekaligus menerima pembayaran tunai (status bayar -> verified).
      */
     public function handover(Request $request, Booking $booking): RedirectResponse
     {
@@ -264,7 +252,6 @@ class RentalController extends Controller
             return back()->with('error', 'Pembayaran belum terverifikasi. Verifikasi pembayaran terlebih dahulu sebelum serah terima.');
         }
 
-        // Booking dengan sopir: pakai sopir yang sudah dijadwalkan saat pemesanan bila admin tidak memilih lain.
         if ($booking->with_driver && ! $request->filled('driver_id') && $booking->driver_id) {
             $request->merge(['driver_id' => $booking->driver_id]);
         }
@@ -308,7 +295,6 @@ class RentalController extends Controller
             ];
 
             if ($isCashPending) {
-                // Uang tunai diterima saat serah terima: status bayar baru berubah menjadi verified di sini.
                 $payment->update([
                     'payment_status' => 'verified',
                     'paid_at' => now(),
@@ -359,16 +345,16 @@ class RentalController extends Controller
     }
 
     /**
-     * Pemeriksaan pengembalian: hitung denda keterlambatan, input denda kerusakan (Ongoing -> Completed).
+     * Pemeriksaan pengembalian manual: dapat dilakukan kapan saja dengan waktu minimal jam sekarang ke depan.
      */
     public function returnCar(Request $request, Booking $booking): RedirectResponse
     {
-        if ($booking->booking_status !== 'ongoing') {
-            return back()->with('error', 'Pengembalian hanya berlaku untuk booking berstatus Ongoing.');
+        if (! in_array($booking->booking_status, ['confirmed', 'ongoing'], true)) {
+            return back()->with('error', 'Pengembalian hanya berlaku untuk booking berstatus Confirmed atau Ongoing.');
         }
 
         $validated = $request->validate([
-            'actual_return_date' => ['required', 'date', 'after_or_equal:' . $booking->start_date->toDateTimeString(), 'before_or_equal:' . now()->addMinutes(5)->toDateTimeString()],
+            'actual_return_date' => ['required', 'date', 'after_or_equal:' . now()->subMinutes(2)->toDateTimeString()],
             'condition_description' => ['required', 'string', 'max:1000'],
             'denda_kerusakan' => ['nullable', 'numeric', 'min:0', 'max:1000000000'],
             'catatan_kerusakan' => ['nullable', Rule::requiredIf(fn () => (float) $request->input('denda_kerusakan') > 0), 'string', 'max:1000'],
@@ -378,8 +364,7 @@ class RentalController extends Controller
             'return_photo' => [Rule::requiredIf(fn () => (float) $request->input('denda_kerusakan') > 0), 'nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ], [
             'actual_return_date.required' => 'Tanggal pengembalian aktual wajib diisi.',
-            'actual_return_date.after_or_equal' => 'Tanggal pengembalian tidak boleh lebih awal dari tanggal pengambilan.',
-            'actual_return_date.before_or_equal' => 'Tanggal pengembalian aktual tidak boleh di masa depan. Isi dengan waktu mobil benar-benar dikembalikan.',
+            'actual_return_date.after_or_equal' => 'Waktu pengembalian tidak boleh kemarin atau jam yang sudah lewat. Harus jam sekarang ke depan.',
             'condition_description.required' => 'Deskripsi kondisi mobil wajib diisi.',
             'catatan_kerusakan.required' => 'Keterangan kerusakan wajib diisi jika ada denda kerusakan.',
             'odometer_end.required' => 'Odometer akhir wajib diisi.',
@@ -388,9 +373,9 @@ class RentalController extends Controller
             'return_photo.required' => 'Foto bukti pengembalian wajib diunggah jika ada denda kerusakan.',
         ]);
 
-        // Denda keterlambatan dihitung ulang di server dari tarif per hari milik mobil; tidak ada nominal dari form.
+        // Denda keterlambatan dihitung dari selisih actual_return_date terhadap end_date.
         $actual = Carbon::parse($validated['actual_return_date']);
-        ['late_days' => $lateDays, 'late_fee' => $lateFee] = $booking->loadMissing('car')->calculateLateFee($actual);
+        ['late_days' => $lateDays, 'late_fee' => $lateFee] = $booking->loadMissing(['car', 'payment'])->calculateLateFee($actual);
 
         $damageFee = (float) ($validated['denda_kerusakan'] ?? 0);
         $damageNote = $damageFee > 0 ? trim((string) ($validated['catatan_kerusakan'] ?? '')) : null;
@@ -426,12 +411,18 @@ class RentalController extends Controller
                 ]
             );
 
+            if ($booking->payment && $booking->payment->isCash() && $booking->payment->payment_status !== 'verified') {
+                $booking->payment->update([
+                    'payment_status' => 'verified',
+                    'paid_at' => now(),
+                ]);
+            }
+
             if ($booking->deposit_amount > 0) {
                 $booking->update([
                     'deposit_status' => $depositRefunded > 0 ? 'refunded' : 'forfeited',
                 ]);
             } else {
-                // Tanpa uang jaminan: pastikan status tidak tertinggal 'held' dari proses serah terima.
                 $booking->update(['deposit_status' => 'refunded']);
             }
 
@@ -502,7 +493,6 @@ class RentalController extends Controller
         $payment = $booking->payment;
         $isCash = $payment?->isCash() ?? false;
 
-        // Tunai: pembayaran baru diterima saat serah terima unit.
         if ($target === 'ongoing' && $isCash && $payment->payment_status !== 'verified') {
             return back()->with('error', 'Booking tunai harus diserahkan lewat tombol "Terima Pembayaran Tunai & Serah Terima Unit".');
         }
@@ -518,13 +508,10 @@ class RentalController extends Controller
         DB::transaction(function () use ($booking, $target, $isCash): void {
             $booking->update([
                 'booking_status' => $target,
-                // Konfirmasi menghentikan hitung mundur auto-cancel.
                 'expired_at' => $target === 'confirmed' ? null : $booking->expired_at,
-                // Deposit ditahan saat booking terkonfirmasi (konsisten dengan alur verifikasi pembayaran).
                 'deposit_status' => $target === 'confirmed' && ! $isCash && $booking->deposit_amount > 0 ? 'held' : $booking->deposit_status,
             ]);
 
-            // Tunai: status bayar tetap unpaid (pending) sampai uang diterima saat serah terima.
             if ($target === 'confirmed' && ! $isCash && $booking->payment && $booking->payment->payment_status === 'pending') {
                 $booking->payment->update([
                     'payment_status' => 'verified',
@@ -563,7 +550,6 @@ class RentalController extends Controller
 
     /**
      * Admin menetapkan ongkos antar (luar Jabodetabek) yang menunggu konfirmasi.
-     * Total booking & nominal pembayaran dihitung ulang di server; tenggat bayar dimulai setelah ini.
      */
     public function setDeliveryFee(Request $request, Booking $booking): RedirectResponse
     {
@@ -614,7 +600,7 @@ class RentalController extends Controller
     }
 
     /**
-     * Batalkan booking oleh admin/petugas (mendukung pending, confirmed, dan ongoing atas permintaan customer).
+     * Batalkan booking oleh admin/petugas.
      */
     public function cancel(Request $request, Booking $booking): RedirectResponse
     {
@@ -775,9 +761,7 @@ class RentalController extends Controller
     }
 
     /**
-     * Ganti Unit Pengganti (Reassign Car): pindahkan booking pending/confirmed ke mobil lain yang benar-benar kosong
-     * pada jadwal booking tersebut (mis. karena unit lama masih dipakai penyewa sebelumnya yang telat / overdue,
-     * atau unit lama akan dimasukkan ke maintenance). Harga & tarif denda yang sudah disepakati customer tidak diubah.
+     * Ganti Unit Pengganti (Reassign Car).
      */
     public function reassignCar(Request $request, Booking $booking): RedirectResponse
     {

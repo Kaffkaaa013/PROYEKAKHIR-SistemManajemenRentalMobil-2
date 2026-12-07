@@ -217,7 +217,7 @@
             @endif
 
             {{-- Form Pengembalian --}}
-            @if ($booking->booking_status === 'ongoing' && ($booking->carReturn?->return_status ?? 'pending') !== 'completed')
+            @if (in_array($booking->booking_status, ['confirmed', 'ongoing'], true) && ($booking->carReturn?->return_status ?? 'pending') !== 'completed')
                 @php
                     $existingReturn = $booking->carReturn;
                     $defaultTemplates = [
@@ -245,7 +245,7 @@
                         </div>
                     @endif
 
-                    <form action="{{ route('admin.rentals.return', $booking) }}" method="POST" class="space-y-4">
+                    <form action="{{ route('admin.rentals.return', $booking) }}" method="POST" enctype="multipart/form-data" class="space-y-4">
                         @csrf
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div>
@@ -263,7 +263,7 @@
                                 <select name="fuel_level_end" id="fuel_level_end" required class="w-full px-3.5 py-2.5 rounded-xl bg-ink-800 border border-white/10 text-sm text-slate-200 focus:border-brand-400 focus:outline-none">
                                     <option value="">-- Pilih Level BBM --</option>
                                     @foreach (['full' => 'Full', '3/4' => '3/4', '1/2' => '1/2', '1/4' => '1/4', 'empty' => 'Empty'] as $val => $lbl)
-                                        <option value="{{ $val }}" @selected(old('fuel_level_end', $booking->fuel_level_start) === $val)>{{ $lbl }}</option>
+                                        <option value="{{ $val }}" @selected(old('fuel_level_end', $booking->fuel_level_start ?? 'full') === $val)>{{ $lbl }}</option>
                                     @endforeach
                                 </select>
                                 @if ($booking->fuel_level_start)
@@ -277,10 +277,11 @@
                             <div>
                                 <label for="actual_return_date" class="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1">Tanggal Pengembalian Aktual *</label>
                                 <input type="datetime-local" name="actual_return_date" id="actual_return_date"
-                                    min="{{ $booking->start_date->format('Y-m-d\TH:i') }}"
+                                    min="{{ now()->format('Y-m-d\TH:i') }}"
                                     data-end="{{ $booking->end_date->format('Y-m-d\TH:i') }}" data-rate="{{ $ratePerDay ?? 0 }}"
                                     value="{{ old('actual_return_date', now()->format('Y-m-d\TH:i')) }}" required
                                     class="w-full px-3.5 py-2.5 rounded-xl bg-ink-800 border border-white/10 text-sm text-slate-200 focus:border-brand-400 focus:outline-none">
+                                @error('actual_return_date') <p class="text-xs text-rose-400 mt-1">{{ $message }}</p> @enderror
                             </div>
                             <div class="p-3.5 rounded-xl bg-rose-400/5 border border-rose-400/20 text-xs text-slate-300">
                                 <span class="block font-bold uppercase text-[10px] text-rose-300 tracking-wider">Tarif denda mobil ini</span>
