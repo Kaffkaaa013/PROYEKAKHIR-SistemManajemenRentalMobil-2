@@ -18,11 +18,22 @@ class ReviewController extends Controller
     {
         $visibility = $request->query('visibility', 'all');
         $rating = $request->query('rating');
+        $search = trim((string) $request->query('search', ''));
 
         $reviews = Review::with(['user', 'car', 'booking'])
             ->when($visibility === 'visible', fn ($q) => $q->where('is_visible', true))
             ->when($visibility === 'hidden', fn ($q) => $q->where('is_visible', false))
             ->when($rating !== null && $rating !== '', fn ($q) => $q->where('rating', (int) $rating))
+            ->when($search !== '', function ($q) use ($search) {
+                $term = '%' . mb_strtolower($search) . '%';
+                $q->where(function ($sub) use ($term) {
+                    $sub->whereRaw('LOWER(COALESCE(comment, \'\')) LIKE ?', [$term])
+                        ->orWhereHas('user', fn ($u) => $u->whereRaw('LOWER(name) LIKE ?', [$term]))
+                        ->orWhereHas('car', fn ($c) => $c->withTrashed()
+                            ->whereRaw('LOWER(brand) LIKE ?', [$term])
+                            ->orWhereRaw('LOWER(name) LIKE ?', [$term]));
+                });
+            })
             ->latestFirst()
             ->paginate(15)
             ->withQueryString();
@@ -35,7 +46,7 @@ class ReviewController extends Controller
             'featured' => Review::where('is_featured', true)->where('is_visible', true)->count(),
         ];
 
-        return view('admin.reviews.index', compact('reviews', 'stats', 'visibility', 'rating'));
+        return view('admin.reviews.index', compact('reviews', 'stats', 'visibility', 'rating', 'search'));
     }
 
     /**

@@ -17,15 +17,18 @@ class UserController extends Controller
     public function index(Request $request): View
     {
         $role = $request->query('role');
-        $search = trim((string) $request->query('q'));
+        $search = trim((string) ($request->query('q') ?? $request->query('search') ?? ''));
 
         $users = User::query()
             ->when(in_array($role, self::ROLES, true), fn ($q) => $q->where('role', $role))
-            ->when($search !== '', fn ($q) => $q->where(function ($w) use ($search): void {
-                $w->where('name', 'like', "%{$search}%")
-                    ->orWhere('email', 'like', "%{$search}%")
-                    ->orWhere('phone', 'like', "%{$search}%");
-            }))
+            ->when($search !== '', function ($q) use ($search) {
+                $term = '%' . mb_strtolower($search) . '%';
+                $q->where(function ($sub) use ($term) {
+                    $sub->whereRaw('LOWER(name) LIKE ?', [$term])
+                        ->orWhereRaw('LOWER(email) LIKE ?', [$term])
+                        ->orWhereRaw('LOWER(COALESCE(phone, \'\')) LIKE ?', [$term]);
+                });
+            })
             ->orderBy('role')
             ->orderBy('name')
             ->paginate(12)

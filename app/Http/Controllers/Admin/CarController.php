@@ -17,11 +17,25 @@ class CarController extends Controller
     /**
      * Tampilkan daftar semua mobil untuk admin.
      */
-    public function index(): View
+    public function index(Request $request): View
     {
-        $cars = Car::with('category')->latest()->paginate(10);
+        $search = trim((string) $request->query('search', ''));
 
-        return view('admin.cars.index', compact('cars'));
+        $cars = Car::with('category')
+            ->when($search !== '', function ($q) use ($search) {
+                $term = '%' . mb_strtolower($search) . '%';
+                $q->where(function ($sub) use ($term) {
+                    $sub->whereRaw('LOWER(brand) LIKE ?', [$term])
+                        ->orWhereRaw('LOWER(name) LIKE ?', [$term])
+                        ->orWhereRaw('LOWER(plate_number) LIKE ?', [$term])
+                        ->orWhereHas('category', fn ($c) => $c->whereRaw('LOWER(name) LIKE ?', [$term]));
+                });
+            })
+            ->latest()
+            ->paginate(10)
+            ->withQueryString();
+
+        return view('admin.cars.index', compact('cars', 'search'));
     }
 
     /**
@@ -39,7 +53,7 @@ class CarController extends Controller
      */
     public function store(Request $request): RedirectResponse
     {
-        $validated =$request->validate([
+        $validated = $request->validate([
             'category_id' => ['required', 'exists:car_categories,id'],
             'name' => ['required', 'string', 'max:100'],
             'brand' => ['required', 'string', 'max:100'],
@@ -65,7 +79,7 @@ class CarController extends Controller
         $car = Car::create($validated);
 
         if ($request->hasFile('gallery')) {
-            foreach ($request->file('gallery') as$file) {
+            foreach ($request->file('gallery') as $file) {
                 $path = PublicStorageService::store($file, 'cars/gallery');
                 CarImage::create([
                     'car_id' => $car->id,
@@ -84,7 +98,8 @@ class CarController extends Controller
      */
     public function edit(Car $car): View
     {
-        $car->load('images');$categories = CarCategory::orderBy('name')->get();
+        $car->load('images');
+        $categories = CarCategory::orderBy('name')->get();
 
         return view('admin.cars.edit', compact('car', 'categories'));
     }
@@ -92,9 +107,9 @@ class CarController extends Controller
     /**
      * Perbarui data mobil.
      */
-    public function update(Request $request, Car$car): RedirectResponse
+    public function update(Request $request, Car $car): RedirectResponse
     {
-        $validated =$request->validate([
+        $validated = $request->validate([
             'category_id' => ['required', 'exists:car_categories,id'],
             'name' => ['required', 'string', 'max:100'],
             'brand' => ['required', 'string', 'max:100'],
@@ -118,7 +133,7 @@ class CarController extends Controller
         // Proteksi: unit tidak boleh ditandai bermasalah/nonaktif saat sedang dipakai customer (ongoing/overdue)
         // atau masih punya pesanan aktif mendatang (pending/confirmed).
         if (in_array($validated['status'], Car::PROBLEM_STATUSES, true) && ! in_array($car->status, Car::PROBLEM_STATUSES, true)) {
-            if ($rejection =$car->problemStatusRejection()) {
+            if ($rejection = $car->problemStatusRejection()) {
                 return back()
                     ->withInput()
                     ->with('error', $rejection['message'])
@@ -136,7 +151,7 @@ class CarController extends Controller
         $car->update($validated);
 
         // Jika status mobil diubah menjadi available, tutup otomatis laporan maintenance yang masih terbuka.
-        if ($car->wasChanged('status') &&$car->status === 'available') {
+        if ($car->wasChanged('status') && $car->status === 'available') {
             CarReport::where('car_id', $car->id)
                 ->where('status', 'open')
                 ->update([
@@ -148,7 +163,7 @@ class CarController extends Controller
         }
 
         if ($request->hasFile('gallery')) {
-            foreach ($request->file('gallery') as$file) {
+            foreach ($request->file('gallery') as $file) {
                 $path = PublicStorageService::store($file, 'cars/gallery');
                 CarImage::create([
                     'car_id' => $car->id,

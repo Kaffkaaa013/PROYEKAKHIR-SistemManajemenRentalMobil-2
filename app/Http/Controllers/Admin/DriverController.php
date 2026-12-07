@@ -22,11 +22,14 @@ class DriverController extends Controller
             ->when(in_array($status, ['available', 'on_duty', 'inactive'], true), function ($query) use ($status) {
                 $query->where('status', $status);
             })
-            ->when($search !== '', function ($query) use ($search) {
-                $query->where(function ($q) use ($search) {
-                    $q->where('name', 'like', "%{$search}%")
-                        ->orWhere('phone', 'like', "%{$search}%")
-                        ->orWhere('license_number', 'like', "%{$search}%");
+            ->when($search !== '', function ($q) use ($search) {
+                $term = '%' . mb_strtolower($search) . '%';
+
+                $q->where(function ($sub) use ($term) {
+                    $sub->whereRaw('LOWER(name) LIKE ?', [$term])
+                        ->orWhereRaw('LOWER(phone) LIKE ?', [$term])
+                        ->orWhereRaw('LOWER(license_number) LIKE ?', [$term])
+                        ->orWhereRaw('LOWER(COALESCE(notes, \'\')) LIKE ?', [$term]);
                 });
             })
             ->latest()

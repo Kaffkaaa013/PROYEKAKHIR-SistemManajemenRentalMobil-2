@@ -17,16 +17,29 @@ class FineController extends Controller
     public function index(Request $request): View
     {
         $status = $request->query('status', 'waiting');
-        $search = $request->query('search');
+        $search = trim((string) $request->query('search', ''));
 
         $fines = CarReturn::with(['booking.user', 'booking.car'])
             ->where('total_fine', '>', 0)
             ->when(in_array($status, ['unpaid', 'waiting', 'paid'], true), fn ($q) => $q->where('fine_status', $status))
-            ->when($search, function ($q) use ($search) {
-                $q->whereHas('booking', function ($b) use ($search) {
-                    $b->where('borrower_name', 'like', "%{$search}%")
-                        ->orWhereHas('user', fn ($u) => $u->where('name', 'like', "%{$search}%"))
-                        ->orWhereHas('car', fn ($c) => $c->withTrashed()->where('brand', 'like', "%{$search}%")->orWhere('name', 'like', "%{$search}%"));
+            ->when($search !== '', function ($q) use ($search) {
+                $term = '%' . mb_strtolower($search) . '%';
+                $cleanId = ltrim($search, '#');
+
+                $q->whereHas('booking', function ($b) use ($term, $cleanId) {
+                    $b->whereRaw('LOWER(borrower_name) LIKE ?', [$term])
+                        ->orWhereRaw('LOWER(borrower_phone) LIKE ?', [$term])
+                        ->orWhereHas('user', fn ($u) => $u
+                            ->whereRaw('LOWER(name) LIKE ?', [$term])
+                            ->orWhereRaw('LOWER(email) LIKE ?', [$term]))
+                        ->orWhereHas('car', fn ($c) => $c->withTrashed()
+                            ->whereRaw('LOWER(brand) LIKE ?', [$term])
+                            ->orWhereRaw('LOWER(name) LIKE ?', [$term])
+                            ->orWhereRaw('LOWER(plate_number) LIKE ?', [$term]));
+
+                    if (ctype_digit($cleanId)) {
+                        $b->orWhere('id', (int) $cleanId);
+                    }
                 });
             })
             ->latest('updated_at')

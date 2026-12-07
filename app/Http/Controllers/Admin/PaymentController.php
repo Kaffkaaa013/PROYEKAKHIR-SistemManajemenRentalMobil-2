@@ -21,16 +21,32 @@ class PaymentController extends Controller
         Booking::expireOverdue();
 
         $status = $request->query('status');
-        $search = $request->query('search');
+        $search = trim((string) $request->query('search', ''));
         $date = $request->query('date');
 
         $payments = Payment::with(['booking.user', 'booking.car'])
             ->when($status, fn ($q) => $q->where('payment_status', $status))
-            ->when($search, function ($q) use ($search) {
-                $q->whereHas('booking', function ($b) use ($search) {
-                    $b->where('borrower_name', 'like', "%{$search}%")
-                        ->orWhereHas('user', fn ($u) => $u->where('name', 'like', "%{$search}%"))
-                        ->orWhereHas('car', fn ($c) => $c->withTrashed()->where('brand', 'like', "%{$search}%")->orWhere('name', 'like', "%{$search}%"));
+            ->when($search !== '', function ($q) use ($search) {
+                $term = '%' . mb_strtolower($search) . '%';
+                $cleanId = ltrim($search, '#');
+
+                $q->where(function ($sub) use ($term, $cleanId) {
+                    $sub->whereRaw('LOWER(payment_method) LIKE ?', [$term])
+                        ->orWhereHas('booking', function ($b) use ($term, $cleanId) {
+                            $b->whereRaw('LOWER(borrower_name) LIKE ?', [$term])
+                                ->orWhereRaw('LOWER(borrower_phone) LIKE ?', [$term])
+                                ->orWhereHas('user', fn ($u) => $u
+                                    ->whereRaw('LOWER(name) LIKE ?', [$term])
+                                    ->orWhereRaw('LOWER(email) LIKE ?', [$term]))
+                                ->orWhereHas('car', fn ($c) => $c->withTrashed()
+                                    ->whereRaw('LOWER(brand) LIKE ?', [$term])
+                                    ->orWhereRaw('LOWER(name) LIKE ?', [$term])
+                                    ->orWhereRaw('LOWER(plate_number) LIKE ?', [$term]));
+
+                            if (ctype_digit($cleanId)) {
+                                $b->orWhere('id', (int) $cleanId);
+                            }
+                        });
                 });
             })
             ->when($date, fn ($q) => $q->whereDate('created_at', $date))
