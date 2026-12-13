@@ -54,7 +54,7 @@
                         class="{{ $inputCls }} resize-none">{{ old('description') }}</textarea>
                 </div>
                 <button type="submit" onclick="return confirm('Kirim laporan? Mobil akan langsung berstatus Maintenance.')"
-                    class="px-6 py-2.5 bg-amber-500 hover:bg-amber-400 text-ink-950 text-xs font-bold rounded-xl transition-colors cursor-pointer">Kirim Laporan ke Admin</button>
+                    class="px-6 py-2.5 bg-amber-500 hover:bg-amber-400 text-ink-950 text-xs font-bold rounded-xl transition-colors cursor-pointer">Kirim Laporan</button>
             </form>
         </div>
 
