@@ -236,6 +236,17 @@
                 <div class="rounded-2xl border border-indigo-400/20 bg-ink-850 p-6">
                     <h2 class="text-xs font-bold text-white uppercase tracking-[0.18em] mb-4">Proses Pengembalian Mobil</h2>
 
+                    @if ($errors->any())
+                        <div class="mb-4 p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-200 space-y-1">
+                            <p class="font-bold text-rose-300">Gagal memproses pengembalian:</p>
+                            <ul class="list-disc list-inside space-y-0.5">
+                                @foreach ($errors->all() as $err)
+                                    <li>{{ $err }}</li>
+                                @endforeach
+                            </ul>
+                        </div>
+                    @endif
+
                     @if ($customerCondition !== '')
                         <div class="mb-4 p-3.5 rounded-xl bg-amber-400/10 border border-amber-400/20 flex items-center gap-2.5 text-xs text-amber-200">
                             <i data-lucide="bell-ring" class="w-4 h-4 text-amber-300 shrink-0"></i>
@@ -306,6 +317,17 @@
                                     class="w-full px-3.5 py-2.5 rounded-xl bg-ink-800 border border-white/10 text-sm text-slate-200 placeholder-slate-600 resize-none focus:border-brand-400 focus:outline-none">{{ old('catatan_kerusakan', $existingReturn->catatan_kerusakan ?? '') }}</textarea>
                                 @error('catatan_kerusakan') <p class="text-xs text-rose-400 mt-1">{{ $message }}</p> @enderror
                             </div>
+                        </div>
+
+                        <div>
+                            <label for="return_photo" class="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1">
+                                Foto Bukti Kerusakan / Pengembalian
+                                <span id="returnPhotoRequiredMark" class="text-rose-400 hidden">*</span>
+                                <span class="text-slate-500 normal-case font-normal">(wajib jika ada denda kerusakan · JPG/PNG/WEBP, maks. 2MB)</span>
+                            </label>
+                            <input type="file" name="return_photo" id="return_photo" accept="image/jpeg,image/png,image/webp"
+                                class="w-full rounded-xl bg-ink-800 border border-white/10 px-3.5 py-2 text-xs text-slate-300 file:mr-3 file:rounded-lg file:border-0 file:bg-brand-600 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-white hover:file:bg-brand-500 focus:border-brand-400 focus:outline-none">
+                            @error('return_photo') <p class="text-xs text-rose-400 mt-1">{{ $message }}</p> @enderror
                         </div>
 
                         <div>
@@ -422,6 +444,14 @@
                             <strong class="text-slate-200">{{ $isCancelledByCustomer ? 'Catatan:' : 'Kondisi Mobil Saat Kembali:' }}</strong> {{ $cleanReturnCondition }}
                         </p>
                     @endif
+                    @if ($booking->carReturn->return_photo)
+                        <div class="pt-3 mt-3 border-t border-white/[0.07]">
+                            <span class="text-slate-500 block text-[10px] font-bold uppercase tracking-wider mb-2">Foto Bukti Pengembalian / Kerusakan</span>
+                            <a href="{{ \App\Services\PublicStorageService::url($booking->carReturn->return_photo) }}" target="_blank" class="inline-block group">
+                                <img src="{{ \App\Services\PublicStorageService::url($booking->carReturn->return_photo) }}" alt="Bukti Pengembalian" class="h-36 w-auto object-cover rounded-xl border border-white/[0.08] transition-opacity group-hover:opacity-90">
+                            </a>
+                        </div>
+                    @endif
                 </div>
             @endif
         </div>
@@ -526,17 +556,34 @@
     (function () {
         const input = document.getElementById('actual_return_date');
         const out = document.getElementById('lateFeePreview');
-        if (!input || !out) return;
-        function render() {
-            const end = new Date(input.dataset.end);
-            const actual = new Date(input.value);
-            const rate = parseFloat(input.dataset.rate || 0);
-            if (isNaN(actual) || actual <= end) { out.textContent = 'Tepat waktu: denda keterlambatan Rp 0'; return; }
-            const days = Math.max(1, Math.ceil((actual - end) / 86400000));
-            out.textContent = 'Terlambat ' + days + ' hari = Rp ' + (days * rate).toLocaleString('id-ID') + ' (pratinjau)';
+        if (input && out) {
+            function render() {
+                const end = new Date(input.dataset.end);
+                const actual = new Date(input.value);
+                const rate = parseFloat(input.dataset.rate || 0);
+                if (isNaN(actual) || actual <= end) { out.textContent = 'Tepat waktu: denda keterlambatan Rp 0'; return; }
+                const days = Math.max(1, Math.ceil((actual - end) / 86400000));
+                out.textContent = 'Terlambat ' + days + ' hari = Rp ' + (days * rate).toLocaleString('id-ID') + ' (pratinjau)';
+            }
+            input.addEventListener('input', render);
+            render();
         }
-        input.addEventListener('input', render);
-        render();
+
+        // wajibkan unggah foto jika kerusakan > 0
+        const damageInput = document.getElementById('denda_kerusakan');
+        const photoInput = document.getElementById('return_photo');
+        const requiredMark = document.getElementById('returnPhotoRequiredMark');
+        if (damageInput && photoInput) {
+            function togglePhotoRequired() {
+                const hasDamage = parseFloat(damageInput.value || 0) > 0;
+                photoInput.required = hasDamage;
+                if (requiredMark) {
+                    requiredMark.classList.toggle('hidden', !hasDamage);
+                }
+            }
+            damageInput.addEventListener('input', togglePhotoRequired);
+            togglePhotoRequired();
+        }
     })();
 </script>
 @endpush

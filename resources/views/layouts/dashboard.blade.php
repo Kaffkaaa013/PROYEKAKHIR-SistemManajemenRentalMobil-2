@@ -126,7 +126,6 @@
                     ['customer.rentals.index', 'Booking Saya', ['customer.rentals.index', 'customer.rentals.show', 'customer.reviews.*'], 'clipboard-list'],
                     ['customer.payments.index', 'Pembayaran', ['customer.payments.*'], 'credit-card'],
                     ['customer.fines.index', 'Denda', ['customer.fines.*'], 'alert-circle'],
-                    ['customer.car-reports.index', 'Laporan Masalah', ['customer.car-reports.*', 'customer.rentals.report-issue*'], 'alert-triangle'],
                 ],
             ];
             $roleLabel = 'Pelanggan';
