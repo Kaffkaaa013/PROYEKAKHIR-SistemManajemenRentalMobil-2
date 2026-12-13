@@ -22,7 +22,17 @@
 
     <div class="space-y-2.5">
         @forelse($notifications as $notification)
-            <a href="{{ $notification->data['url'] ?? '#' }}" class="block rounded-xl border p-4.5 px-5 py-4 transition-colors group
+            @php
+                $rawUrl = $notification->data['url'] ?? '#';
+                if ($rawUrl !== '#') {
+                    $path = parse_url($rawUrl, PHP_URL_PATH) ?: '/';
+                    $query = parse_url($rawUrl, PHP_URL_QUERY);
+                    $targetUrl = $query ? "{$path}?{$query}" : $path;
+                } else {
+                    $targetUrl = '#';
+                }
+            @endphp
+            <a href="{{ $targetUrl }}" class="block rounded-xl border p-4.5 px-5 py-4 transition-colors group
                 {{ $notification->read_at ? 'border-white/[0.07] bg-ink-850 hover:bg-white/[0.02]' : 'border-brand-500/25 bg-brand-500/[0.07] hover:bg-brand-500/[0.11]' }}">
                 <div class="flex items-center justify-between gap-3">
                     <p class="font-display font-semibold text-sm {{ $notification->read_at ? 'text-slate-300' : 'text-white' }} group-hover:text-brand-200 transition-colors">

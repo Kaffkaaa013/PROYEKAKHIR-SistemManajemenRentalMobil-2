@@ -26,7 +26,8 @@ class BookingStatusNotification extends Notification
         $channels = ['database'];
 
         $mailer = config('mail.default');
-        $mailUser = config('mail.mailers.smtp.username');$mailPass = config('mail.mailers.smtp.password');
+        $mailUser = config('mail.mailers.smtp.username');
+        $mailPass = config('mail.mailers.smtp.password');
 
         if (
             in_array($mailer, ['log', 'array'], true)
@@ -44,7 +45,7 @@ class BookingStatusNotification extends Notification
             ->subject($this->title . ' - RentCar')
             ->greeting('Halo ' . ($notifiable->name ?? 'Pelanggan') . ',')
             ->line($this->message)
-            ->action('Lihat Detail', $this->url)
+            ->action('Lihat Detail', url($this->relativeUrl()))
             ->salutation('Terima kasih telah menggunakan layanan RentCar.');
     }
 
@@ -56,8 +57,20 @@ class BookingStatusNotification extends Notification
         return [
             'title' => $this->title,
             'message' => $this->message,
-            'url' => $this->url,
+            'url' => $this->relativeUrl(),
             'type' => $this->type,
         ];
+    }
+
+    private function relativeUrl(): string
+    {
+        if ($this->url === '' || $this->url === '#') {
+            return '#';
+        }
+
+        $path = parse_url($this->url, PHP_URL_PATH) ?: '/';
+        $query = parse_url($this->url, PHP_URL_QUERY);
+
+        return $query ? "{$path}?{$query}" : $path;
     }
 }
