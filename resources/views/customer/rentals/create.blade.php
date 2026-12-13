@@ -207,7 +207,7 @@
 
                     <div id="proof-box">
                         <p id="proof-pending-note" class="hidden mb-2 text-[11px] text-amber-300">Ongkos luar kota menunggu Admin, bukti bayar diunggah setelah nominal final.</p>
-                        <label for="proof_image" class="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1.5">Bukti Pembayaran <span class="text-slate-500 font-normal normal-case">(opsional, bisa menyusul)</span></label>
+                        <label for="proof_image" class="block text-xs font-bold text-slate-300 uppercase tracking-wider mb-1.5">Bukti Pembayaran</label>
                         <input type="file" name="proof_image" id="proof_image" accept="image/*"
                             class="w-full px-3 py-2 rounded-xl bg-ink-800 border border-white/10 text-xs text-slate-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-brand-600 file:text-white hover:file:bg-brand-500">
                     </div>
@@ -287,7 +287,7 @@
                     <span id="summaryDelivery" class="font-semibold text-slate-300 text-right">Rp 0</span>
                 </div>
                 <div class="flex justify-between {{ $depositAmount > 0 ? '' : 'hidden' }}">
-                    <span class="text-slate-500">Deposit (dikembalikan)</span>
+                    <span class="text-slate-500">Deposit (Pembatalan Otomatis Jika Tidak Dibayar)</span>
                     <span id="summaryDeposit" class="font-semibold text-slate-300">Rp {{ number_format($depositAmount, 0, ',', '.') }}</span>
                 </div>
             </div>
