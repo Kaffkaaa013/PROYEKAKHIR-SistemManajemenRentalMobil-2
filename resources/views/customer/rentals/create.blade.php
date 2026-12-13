@@ -286,9 +286,9 @@
                     <span class="text-slate-500">Ongkos Antar</span>
                     <span id="summaryDelivery" class="font-semibold text-slate-300 text-right">Rp 0</span>
                 </div>
-                <div class="flex justify-between {{ $depositAmount > 0 ? '' : 'hidden' }}">
+                <div class="flex justify-between items-start gap-3 {{ $depositAmount > 0 ? '' : 'hidden' }}">
                     <span class="text-slate-500">Deposit (Pembatalan Otomatis Jika Tidak Dibayar)</span>
-                    <span id="summaryDeposit" class="font-semibold text-slate-300">Rp {{ number_format($depositAmount, 0, ',', '.') }}</span>
+                    <span id="summaryDeposit" class="font-semibold text-slate-300 whitespace-nowrap shrink-0">Rp {{ number_format($depositAmount, 0, ',', '.') }}</span>
                 </div>
             </div>
             <div class="pt-4 flex justify-between items-center">
