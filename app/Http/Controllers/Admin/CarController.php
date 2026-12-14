@@ -53,6 +53,7 @@ class CarController extends Controller
      */
     public function store(Request $request): RedirectResponse
     {
+        // ini validasi: input form tambah data mobil baru
         $validated = $request->validate([
             'category_id' => ['required', 'exists:car_categories,id'],
             'name' => ['required', 'string', 'max:100'],
@@ -109,6 +110,7 @@ class CarController extends Controller
      */
     public function update(Request $request, Car $car): RedirectResponse
     {
+        // ini validasi: input form edit data mobil
         $validated = $request->validate([
             'category_id' => ['required', 'exists:car_categories,id'],
             'name' => ['required', 'string', 'max:100'],
@@ -130,8 +132,7 @@ class CarController extends Controller
             'gallery.*' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ]);
 
-        // Proteksi: unit tidak boleh ditandai bermasalah/nonaktif saat sedang dipakai customer (ongoing/overdue)
-        // atau masih punya pesanan aktif mendatang (pending/confirmed).
+        // ini validasi: proteksi agar unit tidak ditandai maintenance/unavailable saat masih ada pesanan aktif
         if (in_array($validated['status'], Car::PROBLEM_STATUSES, true) && ! in_array($car->status, Car::PROBLEM_STATUSES, true)) {
             if ($rejection = $car->problemStatusRejection()) {
                 return back()
@@ -182,6 +183,7 @@ class CarController extends Controller
      */
     public function destroy(Car $car): RedirectResponse
     {
+        // ini validasi: pastikan mobil tidak sedang memiliki jadwal booking aktif sebelum dihapus
         if ($car->bookings()->activeSchedule()->exists()) {
             return back()->with('error', 'Mobil tidak dapat dihapus karena masih memiliki booking aktif (pending/confirmed/ongoing).');
         }

@@ -26,6 +26,7 @@ class SettingController extends Controller
 
     public function update(Request $request): RedirectResponse
     {
+        // ini validasi: input form pengaturan sistem, tarif, zona antar, profil perusahaan, dan gambar QRIS
         $validated = $request->validate([
             'payment_deadline_minutes' => ['required', 'integer', 'min:5', 'max:10080'],
             'driver_fee_per_day' => ['required', 'numeric', 'min:0', 'max:100000000'],

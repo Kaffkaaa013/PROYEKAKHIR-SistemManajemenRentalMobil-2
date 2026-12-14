@@ -25,6 +25,7 @@ class CategoryController extends Controller
      */
     public function store(Request $request): RedirectResponse
     {
+        // ini validasi: input form tambah kategori mobil baru
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:100', 'unique:car_categories,name'],
             'description' => ['nullable', 'string', 'max:500'],
@@ -43,6 +44,7 @@ class CategoryController extends Controller
      */
     public function update(Request $request, CarCategory $category): RedirectResponse
     {
+        // ini validasi: input form edit kategori mobil
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:100', 'unique:car_categories,name,' . $category->id],
             'description' => ['nullable', 'string', 'max:500'],
@@ -61,6 +63,7 @@ class CategoryController extends Controller
      */
     public function destroy(CarCategory $category): RedirectResponse
     {
+        // ini validasi: cek agar kategori yang masih digunakan data mobil tidak dapat dihapus
         if ($category->cars()->withTrashed()->exists()) {
             return back()->with('error', 'Kategori tidak dapat dihapus karena masih digunakan oleh data mobil.');
         }

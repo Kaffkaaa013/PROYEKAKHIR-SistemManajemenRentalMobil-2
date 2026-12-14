@@ -63,6 +63,7 @@ class CarReportController extends Controller
      */
     public function store(Request $request): RedirectResponse
     {
+        // ini validasi: input form laporan mobil bermasalah
         $validated = $request->validate([
             'car_id' => ['required', Rule::exists('cars', 'id')->whereNull('deleted_at')],
             'issue_type' => ['required', Rule::in(array_keys(CarReport::ISSUE_TYPES))],
@@ -79,14 +80,14 @@ class CarReportController extends Controller
         $report = DB::transaction(function () use ($request, $validated, &$rejection): ?CarReport {
             $car = Car::whereKey($validated['car_id'])->lockForUpdate()->firstOrFail();
 
-            // Anti-duplikat: satu laporan open per mobil, siapapun pelapornya.
+            // ini validasi: cegah duplikasi laporan terbuka (open) pada mobil yang sama
             if (CarReport::open()->where('car_id', $car->id)->exists()) {
                 $rejection = ['message' => 'Mobil ini sudah memiliki laporan masalah yang masih diproses.', 'bookings' => []];
 
                 return null;
             }
 
-            // Proteksi: tidak boleh ditandai bermasalah saat sedang dipakai customer atau masih ada pesanan mendatang.
+            // ini validasi: proteksi agar unit tidak ditandai bermasalah jika masih terikat booking aktif/mendatang
             if (! in_array($car->status, Car::PROBLEM_STATUSES, true)) {
                 $rejection = $car->problemStatusRejection();
 
@@ -148,10 +149,12 @@ class CarReportController extends Controller
      */
     public function resolve(Request $request, CarReport $report): RedirectResponse
     {
+        // ini validasi: input catatan penyelesaian laporan masalah mobil
         $validated = $request->validate([
             'resolution_note' => ['nullable', 'string', 'max:500'],
         ]);
 
+        // ini validasi: pastikan laporan belum berstatus resolved
         if ($report->status === 'resolved') {
             return back()->with('error', 'Laporan ini sudah diselesaikan.');
         }

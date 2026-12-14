@@ -41,6 +41,7 @@ class DriverController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        // ini validasi: input form tambah data driver baru
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:100'],
             'phone' => ['required', 'string', 'max:20'],
@@ -58,6 +59,7 @@ class DriverController extends Controller
 
     public function update(Request $request, Driver $driver): RedirectResponse
     {
+        // ini validasi: input form edit data driver
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:100'],
             'phone' => ['required', 'string', 'max:20'],
@@ -75,6 +77,7 @@ class DriverController extends Controller
 
     public function destroy(Driver $driver): RedirectResponse
     {
+        // ini validasi: larang menghapus driver jika sudah memiliki riwayat booking
         if ($driver->bookings()->exists()) {
             return back()->with('error', 'Driver memiliki riwayat booking dan tidak dapat dihapus. Gunakan status Inactive untuk driver yang berhenti.');
         }
@@ -89,6 +92,7 @@ class DriverController extends Controller
      */
     public function toggleStatus(Driver $driver): RedirectResponse
     {
+        // ini validasi: larang menonaktifkan driver yang sedang bertugas (on_duty)
         if ($driver->status === 'on_duty') {
             return back()->with('error', 'Driver sedang bertugas dan tidak dapat dinonaktifkan.');
         }

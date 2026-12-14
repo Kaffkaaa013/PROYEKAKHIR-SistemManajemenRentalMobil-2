@@ -85,6 +85,7 @@ class ReportController extends Controller
     /** @return array{0: Carbon, 1: Carbon, 2: ?string} */
     private function filters(Request $request): array
     {
+        // ini validasi: filter tanggal mulai, tanggal akhir (>= tanggal mulai), dan status booking pada laporan keuangan
         $validated = $request->validate([
             'from' => ['nullable', 'date'],
             'to' => ['nullable', 'date', 'after_or_equal:from'],

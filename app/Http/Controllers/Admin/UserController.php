@@ -44,6 +44,7 @@ class UserController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        // ini validasi: input form tambah akun pengguna baru
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:100'],
             'email' => ['required', 'email', 'max:100', 'unique:users,email'],
@@ -65,6 +66,7 @@ class UserController extends Controller
 
     public function update(Request $request, User $user): RedirectResponse
     {
+        // ini validasi: input form edit data akun pengguna
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:100'],
             'email' => ['required', 'email', 'max:100', Rule::unique('users', 'email')->ignore($user->id)],
@@ -74,7 +76,7 @@ class UserController extends Controller
             'password' => ['nullable', 'confirmed', Password::min(8)],
         ]);
 
-        // Admin tidak boleh menurunkan role dirinya sendiri (mencegah terkunci dari sistem).
+        // ini validasi: proteksi agar admin tidak menurunkan role akunnya sendiri
         if ($user->id === $request->user()->id && $validated['role'] !== 'admin') {
             return back()->withInput()->withErrors(['role' => 'Anda tidak dapat mengubah role akun Anda sendiri.']);
         }
@@ -90,6 +92,7 @@ class UserController extends Controller
 
     public function destroy(Request $request, User $user): RedirectResponse
     {
+        // ini validasi: larang menghapus akun sendiri atau akun yang sudah memiliki riwayat transaksi/ulasan
         if ($user->id === $request->user()->id) {
             return back()->with('error', 'Anda tidak dapat menghapus akun Anda sendiri.');
         }
@@ -105,10 +108,12 @@ class UserController extends Controller
 
     public function toggleBlacklist(Request $request, User $user): RedirectResponse
     {
+        // ini validasi: proteksi agar admin tidak mem-blacklist akunnya sendiri
         if ($user->id === $request->user()->id) {
             return back()->with('error', 'Anda tidak dapat mem-blacklist akun Anda sendiri.');
         }
 
+        // ini validasi: input alasan blacklist
         $validated = $request->validate([
             'blacklist_reason' => ['nullable', 'string', 'max:255'],
         ]);

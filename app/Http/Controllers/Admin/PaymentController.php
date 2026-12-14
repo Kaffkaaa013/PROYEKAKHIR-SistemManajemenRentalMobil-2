@@ -62,6 +62,7 @@ class PaymentController extends Controller
      */
     public function verify(Payment $payment): RedirectResponse
     {
+        // ini validasi: pastikan pembayaran belum terverifikasi, booking belum batal, dan ongkos antar sudah final
         if ($payment->payment_status === 'verified') {
             return back()->with('error', 'Pembayaran ini sudah diverifikasi sebelumnya.');
         }
@@ -77,6 +78,7 @@ class PaymentController extends Controller
         // Tunai: admin hanya menyetujui pesanan. Status bayar tetap pending (unpaid) dan baru menjadi
         // verified saat tombol "Terima Pembayaran Tunai & Serah Terima Unit" ditekan.
         if ($payment->isCash()) {
+            // ini validasi: pesanan tunai harus masih pending untuk disetujui
             if (! $payment->booking || $payment->booking->booking_status !== 'pending') {
                 return back()->with('error', 'Pesanan tunai ini sudah dikonfirmasi. Pembayaran tunai diterima saat serah terima unit.');
             }
@@ -141,6 +143,7 @@ class PaymentController extends Controller
      */
     public function reject(Payment $payment): RedirectResponse
     {
+        // ini validasi: pembayaran yang sudah verified tidak dapat ditolak
         if ($payment->payment_status === 'verified') {
             return back()->with('error', 'Pembayaran yang sudah terverifikasi tidak dapat ditolak.');
         }

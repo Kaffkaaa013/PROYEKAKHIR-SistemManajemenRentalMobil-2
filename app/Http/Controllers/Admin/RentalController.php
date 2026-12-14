@@ -85,6 +85,7 @@ class RentalController extends Controller
      */
     public function store(Request $request): RedirectResponse
     {
+        // ini validasi: input form tambah booking baru oleh admin/petugas
         $validated = $request->validate([
             'user_id' => ['required', Rule::exists('users', 'id')->where('role', User::ROLE_CUSTOMER)],
             'car_id' => ['required', Rule::exists('cars', 'id')->whereNull('deleted_at')],
@@ -106,6 +107,7 @@ class RentalController extends Controller
         $customer = User::findOrFail($validated['user_id']);
         $fineTotal = $customer->unpaidFineTotal();
 
+        // ini validasi: blokir jika tunggakan denda customer melebihi batas maksimal
         if ($customer->isBlockedByFines($fineTotal)) {
             return back()->withInput()->withErrors([
                 'user_id' => 'Customer ini masih menunggak denda Rp ' . number_format($fineTotal, 0, ',', '.')
@@ -121,10 +123,12 @@ class RentalController extends Controller
         $result = DB::transaction(function () use ($validated, $withDriver, $isVerified, $isCash, $depositAmount) {
             $car = Car::whereKey($validated['car_id'])->lockForUpdate()->first();
 
+            // ini validasi: pastikan mobil tersedia
             if (! $car || $car->status !== 'available') {
                 return ['error' => ['car_id' => 'Mobil sedang tidak tersedia.']];
             }
 
+            // ini validasi: pastikan jadwal mobil tidak bertabrakan dengan booking lain
             if (Booking::hasDateConflict($car->id, $validated['start_date'], $validated['end_date'])) {
                 return ['error' => ['start_date' => 'Jadwal mobil bertabrakan dengan booking lain.']];
             }
@@ -133,6 +137,7 @@ class RentalController extends Controller
             if ($withDriver) {
                 [$driver, $driverError] = Booking::pickAvailableDriver($validated['start_date'], $validated['end_date'], null, true);
 
+                // ini validasi: pastikan ada sopir yang tersedia jika memilih dengan sopir
                 if (! $driver) {
                     return ['error' => ['with_driver' => $driverError]];
                 }
@@ -231,6 +236,7 @@ class RentalController extends Controller
     {
         $booking->loadMissing('car');
 
+        // ini validasi: cek status mobil dan apakah masih dipakai penyewa sebelumnya
         if (! $booking->car || $booking->car->status !== 'available') {
             return 'Mobil sedang tidak tersedia (maintenance/nonaktif).';
         }
@@ -248,10 +254,12 @@ class RentalController extends Controller
      */
     public function handover(Request $request, Booking $booking): RedirectResponse
     {
+        // ini validasi: pastikan status booking confirmed sebelum serah terima
         if ($booking->booking_status !== 'confirmed') {
             return back()->with('error', 'Serah terima hanya dapat dilakukan untuk booking berstatus Confirmed.');
         }
 
+        // ini validasi: cek apakah unit siap diserahkan
         if ($reason = $this->handoverBlockedReason($booking)) {
             return back()->with('error', $reason);
         }
@@ -260,6 +268,7 @@ class RentalController extends Controller
         $payment = $booking->payment;
         $isCashPending = $payment && $payment->isCash() && $payment->payment_status !== 'verified';
 
+        // ini validasi: pastikan pembayaran non-tunai sudah diverifikasi
         if ($payment && ! $isCashPending && $payment->payment_status !== 'verified') {
             return back()->with('error', 'Pembayaran belum terverifikasi. Verifikasi pembayaran terlebih dahulu sebelum serah terima.');
         }
@@ -268,6 +277,7 @@ class RentalController extends Controller
             $request->merge(['driver_id' => $booking->driver_id]);
         }
 
+        // ini validasi: input form serah terima unit (sopir, foto serah terima, odometer awal, BBM awal)
         $validated = $request->validate([
             'driver_id' => [$booking->with_driver ? 'required' : 'nullable', 'exists:drivers,id'],
             'handover_photo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
@@ -284,6 +294,7 @@ class RentalController extends Controller
         if ($driverId) {
             $driver = Driver::find($driverId);
 
+            // ini validasi: pastikan sopir tidak berstatus inactive dan tidak bentrok jadwal
             if ($driver && $driver->status === 'inactive') {
                 return back()->with('error', "Driver {$driver->name} berstatus inactive dan tidak dapat ditugaskan.");
             }
@@ -361,10 +372,12 @@ class RentalController extends Controller
      */
     public function returnCar(Request $request, Booking $booking): RedirectResponse
     {
+        // ini validasi: pastikan booking berstatus confirmed atau ongoing sebelum pengembalian
         if (! in_array($booking->booking_status, ['confirmed', 'ongoing'], true)) {
             return back()->with('error', 'Pengembalian hanya berlaku untuk booking berstatus Confirmed atau Ongoing.');
         }
 
+        // ini validasi: input form pengembalian mobil (tanggal kembali, kondisi, denda, odometer akhir, BBM akhir, foto bukti kerusakan)
         $validated = $request->validate([
             'actual_return_date' => ['required', 'date', 'after_or_equal:' . now()->subMinutes(2)->toDateTimeString()],
             'condition_description' => ['required', 'string', 'max:1000'],
@@ -483,6 +496,7 @@ class RentalController extends Controller
      */
     public function updateStatus(Request $request, Booking $booking): RedirectResponse
     {
+        // ini validasi: input perubahan status booking manual
         $validated = $request->validate([
             'booking_status' => ['required', 'in:confirmed,ongoing,cancelled'],
         ]);
@@ -493,6 +507,7 @@ class RentalController extends Controller
             'confirmed' => ['ongoing', 'cancelled'],
         ];
 
+        // ini validasi: cek urutan perubahan status yang diizinkan dan syarat pembayaran/ongkos antar/sopir
         if (! in_array($target, $allowed[$booking->booking_status] ?? [], true)) {
             return back()->with('error', 'Perubahan status tidak diizinkan. Pengembalian harus diproses lewat form Pengembalian.');
         }
@@ -565,12 +580,14 @@ class RentalController extends Controller
      */
     public function setDeliveryFee(Request $request, Booking $booking): RedirectResponse
     {
+        // ini validasi: input nominal ongkos antar luar Jabodetabek
         $validated = $request->validate([
             'delivery_fee' => ['required', 'numeric', 'min:0', 'max:100000000'],
         ], [
             'delivery_fee.required' => 'Nominal ongkos antar wajib diisi.',
         ]);
 
+        // ini validasi: pastikan booking merupakan antar luar Jabodetabek dan masih pending
         if ($booking->pickup_type !== 'delivery' || $booking->delivery_area !== DeliveryFeeService::AREA_OUTSIDE) {
             return back()->with('error', 'Ongkos manual hanya untuk pengantaran ke luar Jabodetabek.');
         }
@@ -616,10 +633,12 @@ class RentalController extends Controller
      */
     public function cancel(Request $request, Booking $booking): RedirectResponse
     {
+        // ini validasi: input alasan pembatalan
         $validated = $request->validate([
             'cancelled_reason' => ['nullable', 'string', 'max:255'],
         ]);
 
+        // ini validasi: pastikan booking masih bisa dibatalkan & syarat pembatalan saat ongoing terpenuhi
         if (! in_array($booking->booking_status, ['pending', 'confirmed', 'ongoing'], true)) {
             return back()->with('error', 'Booking ini tidak dapat dibatalkan.');
         }
@@ -682,6 +701,7 @@ class RentalController extends Controller
      */
     public function reschedule(Request $request, Booking $booking): RedirectResponse
     {
+        // ini validasi: pastikan booking berstatus confirmed atau ongoing sebelum reschedule
         if (! in_array($booking->booking_status, ['confirmed', 'ongoing'], true)) {
             return back()->with('error', 'Reschedule hanya dapat dilakukan untuk booking berstatus Confirmed atau Ongoing.');
         }
@@ -690,6 +710,7 @@ class RentalController extends Controller
             ? ['required', 'date', 'after_or_equal:' . now()->subMinutes(5)->toDateTimeString()]
             : ['required', 'date'];
 
+        // ini validasi: input tanggal mulai dan tanggal selesai baru untuk reschedule
         $validated = $request->validate([
             'start_date' => $startRule,
             'end_date' => ['required', 'date', 'after:start_date', 'after:now'],
@@ -703,6 +724,7 @@ class RentalController extends Controller
         $newStart = Carbon::parse($validated['start_date']);
         $newEnd = Carbon::parse($validated['end_date']);
 
+        // ini validasi: cek bentrok jadwal mobil baru
         if (Booking::hasDateConflict($booking->car_id, $newStart, $newEnd, $booking->id)) {
             return back()->with('error', 'Jadwal baru bentrok dengan booking lain untuk mobil ini.');
         }
@@ -714,6 +736,7 @@ class RentalController extends Controller
             if (! $booking->driver_id || $driverBusy) {
                 [$altDriver, $driverError] = Booking::pickAvailableDriver($newStart, $newEnd, $booking->id);
 
+                // ini validasi: pastikan sopir tersedia untuk jadwal baru
                 if (! $altDriver) {
                     return back()->with('error', 'Jadwal baru bentrok dengan jadwal sopir. ' . $driverError);
                 }
@@ -731,6 +754,8 @@ class RentalController extends Controller
 
         $newTotalPrice = (float) $pricing['total'] + (float) $booking->delivery_fee;
         $totalChanged = abs((float) $booking->total_price - $newTotalPrice) > 0.01;
+
+        // ini validasi: cegah reschedule jika pembayaran sudah terverifikasi tetapi total biaya berubah
         if ($booking->payment && $booking->payment->payment_status === 'verified' && $totalChanged) {
             return back()->with('error', 'Pembayaran sudah diverifikasi, tidak dapat reschedule jika total biaya berubah.');
         }
@@ -777,6 +802,7 @@ class RentalController extends Controller
      */
     public function reassignCar(Request $request, Booking $booking): RedirectResponse
     {
+        // ini validasi: input pemilihan unit mobil pengganti
         $validated = $request->validate([
             'car_id' => ['required', Rule::exists('cars', 'id')->whereNull('deleted_at')],
         ], [
@@ -786,6 +812,7 @@ class RentalController extends Controller
         $result = DB::transaction(function () use ($booking, $validated) {
             $locked = Booking::whereKey($booking->id)->lockForUpdate()->first();
 
+            // ini validasi: cek status booking, ketersediaan mobil pengganti, bukan mobil yang sama, dan bebas bentrok jadwal
             if (! $locked || ! in_array($locked->booking_status, ['pending', 'confirmed'], true)) {
                 return ['error' => 'Unit pengganti hanya dapat dipilih untuk booking berstatus Pending atau Confirmed.'];
             }
