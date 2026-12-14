@@ -26,6 +26,7 @@ class AuthController extends Controller
      */
     public function login(Request $request): RedirectResponse
     {
+        // VALIDASI: memeriksa dan membatasi input dari request
         $credentials = $request->validate([
             'email' => ['required', 'email'],
             'password' => ['required', 'string'],
@@ -83,6 +84,7 @@ class AuthController extends Controller
      */
     public function register(Request $request): RedirectResponse
     {
+        // VALIDASI: memeriksa dan membatasi input dari request
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:100'],
             'email' => ['required', 'string', 'email', 'max:100', 'unique:users,email'],
@@ -155,6 +157,7 @@ class AuthController extends Controller
 
     public function sendResetLink(Request $request): RedirectResponse
     {
+        // VALIDASI: memeriksa dan membatasi input dari request
         $request->validate([
             'email' => ['required', 'email'],
         ], [
@@ -191,6 +194,7 @@ class AuthController extends Controller
 
     public function resetPassword(Request $request): RedirectResponse
     {
+        // VALIDASI: memeriksa dan membatasi input dari request
         $request->validate([
             'token' => ['required'],
             'email' => ['required', 'email'],

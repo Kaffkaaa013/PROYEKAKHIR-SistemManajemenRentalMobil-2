@@ -110,6 +110,7 @@ class RentalController extends Controller
             ]);
         }
 
+        // VALIDASI: memeriksa dan membatasi input dari request
         $validated = $request->validate([
             'car_id' => ['required', Rule::exists('cars', 'id')->whereNull('deleted_at')],
             'start_date' => ['required', 'date', 'after_or_equal:' . now()->subMinutes(5)->toDateTimeString()],
@@ -393,6 +394,7 @@ class RentalController extends Controller
 
         $isNoteUpdate = $request->input('action') === 'update_note';
 
+        // VALIDASI: memeriksa dan membatasi input dari request
         $validated = $request->validate([
             'condition_description' => [$isNoteUpdate ? 'required' : 'nullable', 'string', 'max:1000'],
         ], [
@@ -444,6 +446,7 @@ class RentalController extends Controller
             return back()->with('error', 'Batas waktu sewa telah berakhir, permintaan pembatalan tidak dapat dilakukan.');
         }
 
+        // VALIDASI: memeriksa dan membatasi input dari request
         $validated = $request->validate([
             'cancel_request_note' => ['nullable', 'string', 'max:500'],
         ]);
@@ -489,6 +492,7 @@ class RentalController extends Controller
             return back()->with('error', 'Konfirmasi kondisi hanya berlaku untuk booking yang sedang berjalan.');
         }
 
+        // VALIDASI: memeriksa dan membatasi input dari request
         $validated = $request->validate([
             'status' => ['required', 'in:ok,issue'],
             'handover_dispute_note' => ['nullable', 'required_if:status,issue', 'string', 'max:500'],

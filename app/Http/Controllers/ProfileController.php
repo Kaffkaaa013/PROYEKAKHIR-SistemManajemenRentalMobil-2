@@ -25,6 +25,7 @@ class ProfileController extends Controller
      */
     public function update(Request $request): RedirectResponse
     {
+        // VALIDASI: memeriksa dan membatasi input dari request
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:100'],
             'phone' => ['required', 'string', 'max:20'],
@@ -44,6 +45,7 @@ class ProfileController extends Controller
      */
     public function updatePassword(Request $request): RedirectResponse
     {
+        // VALIDASI: memeriksa dan membatasi input dari request
         $validated = $request->validate([
             'current_password' => ['required', 'current_password'],
             'password' => ['required', 'confirmed', Password::min(8)],

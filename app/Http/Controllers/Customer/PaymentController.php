@@ -70,6 +70,7 @@ class PaymentController extends Controller
             return back()->with('error', 'Bukti pembayaran sudah diunggah dan sedang menunggu verifikasi admin.');
         }
 
+        // VALIDASI: memeriksa dan membatasi input dari request
         $validated = $request->validate([
             'payment_method' => ['required', 'in:Transfer Bank,E-Wallet'],
             'proof_image' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],

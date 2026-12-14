@@ -54,6 +54,7 @@ class FineController extends Controller
             return back()->with('error', 'Bukti pelunasan sedang menunggu verifikasi petugas.');
         }
 
+        // VALIDASI: memeriksa dan membatasi input dari request
         $validated = $request->validate([
             'fine_payment_method' => ['required', 'in:Transfer Bank,E-Wallet,Tunai'],
             'fine_proof_image' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],

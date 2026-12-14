@@ -68,6 +68,7 @@ class CarReportController extends Controller
             return back()->with('error', 'Anda sudah memiliki laporan yang masih diproses untuk mobil ini.');
         }
 
+        // VALIDASI: memeriksa dan membatasi input dari request
         $validated = $request->validate([
             'issue_type' => ['required', Rule::in(array_keys(CarReport::ISSUE_TYPES))],
             'description' => ['required', 'string', 'min:5', 'max:1000'],

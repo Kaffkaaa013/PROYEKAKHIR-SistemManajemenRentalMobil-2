@@ -41,6 +41,7 @@ class ReviewController extends Controller
             return redirect()->route('customer.rentals.show', $booking)->with('error', $error);
         }
 
+        // VALIDASI: memeriksa dan membatasi input dari request
         $validated = $request->validate([
             'rating' => ['required', 'integer', 'between:1,5'],
             'comment' => ['nullable', 'string', 'max:1000'],
